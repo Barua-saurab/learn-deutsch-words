@@ -323,7 +323,7 @@
     <main>
         <div class="deck-selector" id="deck-selector">
             <select id="level-dropdown" class="deck-btn">
-                <option value="">-- Levels (A1-C2) --</option>
+                <option value="">-- Levels & Decks --</option>
             </select>
 
             <select id="learned-dropdown" class="deck-btn">
@@ -390,13 +390,14 @@
                 <input type="text" id="new-english" placeholder="English Translation (e.g. Apple)">
                 <input type="text" id="new-example" placeholder="Example Sentence">
                 <select id="new-level">
-                    <option value="">Level (Optional)</option>
+                    <option value="">Level / Deck (Optional)</option>
                     <option value="a1">A1</option>
                     <option value="a2">A2</option>
                     <option value="b1">B1</option>
                     <option value="b2">B2</option>
                     <option value="c1">C1</option>
                     <option value="c2">C2</option>
+                    <option value="redewendung">Redewendung</option>
                 </select>
                 <button id="btn-save-word" class="action-btn">Save Word</button>
                 <p id="save-msg"></p>
@@ -422,7 +423,7 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
 
-        const LEVELS = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2'];
+        const LEVELS = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2', 'redewendung'];
 
         const COLLECTIONS = {
             a1: "A1",
@@ -431,6 +432,7 @@
             b2: "B2",
             c1: "C1",
             c2: "C2",
+            redewendung: "Redewendung",
             myWords: "myWords",
             learned: "learnedWords",
             favorites: "favoriteWords"
@@ -438,16 +440,17 @@
 
         /* --- STATE VARIABLES --- */
         let decks = {
-            a1: [], a2: [], b1: [], b2: [], c1: [], c2: [],
+            a1: [], a2: [], b1: [], b2: [], c1: [], c2: [], redewendung: [],
             learned: [],
             favorites: [],
             myWords: [],
+            levelSubDecks: {},
             myWordsSubDecks: {},
             learnedSubDecks: {},
             favoritesSubDecks: {}
         };
 
-        let currentDeck = 'b1';
+        let currentDeck = 'level_b1_0';
         let words = [];
         let currentWordIndex = 0;
         let srsData = {};
@@ -455,7 +458,14 @@
         let currentQuizWord = null;
 
         /* --- HELPERS --- */
+        function formatDeckLabel(key) {
+            if (key === 'redewendung') return 'Redewendung';
+            if (key === 'other') return 'Other';
+            return key.toUpperCase();
+        }
+
         function getBaseDeckKey(deckId) {
+            if (deckId.startsWith('level_')) return deckId.split('_')[1];
             if (deckId.startsWith('myWords_')) return 'myWords';
             if (deckId.startsWith('learned_')) return 'learned';
             if (deckId.startsWith('favorites_')) return 'favorites';
@@ -467,12 +477,14 @@
         }
 
         function setActiveWords() {
-            if (currentDeck.startsWith('myWords_')) {
-                words = [...(decks.myWordsSubDecks[currentDeck.split('_')[1]] || [])];
+            if (currentDeck.startsWith('level_')) {
+                words = [...(decks.levelSubDecks[currentDeck.replace('level_', '')] || [])];
+            } else if (currentDeck.startsWith('myWords_')) {
+                words = [...(decks.myWordsSubDecks[currentDeck.replace('myWords_', '')] || [])];
             } else if (currentDeck.startsWith('learned_')) {
-                words = [...(decks.learnedSubDecks[currentDeck.split('_')[1]] || [])];
+                words = [...(decks.learnedSubDecks[currentDeck.replace('learned_', '')] || [])];
             } else if (currentDeck.startsWith('favorites_')) {
-                words = [...(decks.favoritesSubDecks[currentDeck.split('_')[1]] || [])];
+                words = [...(decks.favoritesSubDecks[currentDeck.replace('favorites_', '')] || [])];
             } else {
                 words = [...(decks[currentDeck] || [])];
             }
@@ -481,23 +493,51 @@
             updateFlashcardUI();
         }
 
-        /* --- DROPDOWN BUILDERS --- */
+        /* --- DROPDOWN BUILDERS (ALL CHUNKED BY 100) --- */
         function buildLevelDropdown() {
             const dropdown = document.getElementById('level-dropdown');
             if (!dropdown) return;
 
-            dropdown.innerHTML = `<option value="">-- Levels (A1-C2) --</option>`;
+            decks.levelSubDecks = {};
+            const chunkSize = 100;
+            dropdown.innerHTML = `<option value="">-- Levels & Decks --</option>`;
+
             LEVELS.forEach(lvl => {
-                const option = document.createElement('option');
-                option.value = lvl;
-                option.textContent = `${lvl.toUpperCase()} Words (${decks[lvl].length})`;
-                if (currentDeck === lvl) option.selected = true;
-                dropdown.appendChild(option);
+                const list = decks[lvl];
+                const label = formatDeckLabel(lvl);
+                const group = document.createElement('optgroup');
+                group.label = `${label} (${list.length})`;
+
+                if (list.length === 0) {
+                    const subKey = `${lvl}_0`;
+                    decks.levelSubDecks[subKey] = [];
+                    const option = document.createElement('option');
+                    option.value = `level_${subKey}`;
+                    option.textContent = `${label} (0)`;
+                    if (currentDeck === option.value) option.selected = true;
+                    group.appendChild(option);
+                } else {
+                    for (let i = 0; i < list.length; i += chunkSize) {
+                        const chunkIndex = i / chunkSize;
+                        const start = i + 1;
+                        const end = Math.min(i + chunkSize, list.length);
+                        const chunk = list.slice(i, i + chunkSize);
+                        const subKey = `${lvl}_${chunkIndex}`;
+                        decks.levelSubDecks[subKey] = chunk;
+
+                        const option = document.createElement('option');
+                        option.value = `level_${subKey}`;
+                        option.textContent = `${label} ${start}-${end} (${chunk.length})`;
+                        if (currentDeck === option.value) option.selected = true;
+                        group.appendChild(option);
+                    }
+                }
+                dropdown.appendChild(group);
             });
         }
 
         function buildLearnedDropdown() {
-            const groups = { a1: [], a2: [], b1: [], b2: [], c1: [], c2: [], other: [] };
+            const groups = { a1: [], a2: [], b1: [], b2: [], c1: [], c2: [], redewendung: [], other: [] };
 
             decks.learned.forEach(word => {
                 const lvl = (word.level || '').toLowerCase();
@@ -508,49 +548,83 @@
                 }
             });
 
-            decks.learnedSubDecks = groups;
-
+            decks.learnedSubDecks = {};
+            const chunkSize = 100;
             const dropdown = document.getElementById('learned-dropdown');
             if (!dropdown) return;
 
             dropdown.innerHTML = `<option value="">-- Learned --</option>`;
+
             [...LEVELS, 'other'].forEach(key => {
-                if (key === 'other' && groups.other.length === 0) return;
-                const option = document.createElement('option');
-                const deckId = `learned_${key}`;
-                const label = key === 'other' ? 'Other Learned' : `${key.toUpperCase()} Learned`;
-                option.value = deckId;
-                option.textContent = `${label} (${groups[key].length})`;
-                if (currentDeck === deckId) option.selected = true;
-                dropdown.appendChild(option);
+                const list = groups[key];
+                if (key === 'other' && list.length === 0) return;
+
+                const label = formatDeckLabel(key);
+                const group = document.createElement('optgroup');
+                group.label = `${label} Learned (${list.length})`;
+
+                if (list.length === 0) {
+                    const subKey = `${key}_0`;
+                    decks.learnedSubDecks[subKey] = [];
+                    const option = document.createElement('option');
+                    option.value = `learned_${subKey}`;
+                    option.textContent = `${label} Learned (0)`;
+                    if (currentDeck === option.value) option.selected = true;
+                    group.appendChild(option);
+                } else {
+                    for (let i = 0; i < list.length; i += chunkSize) {
+                        const chunkIndex = i / chunkSize;
+                        const start = i + 1;
+                        const end = Math.min(i + chunkSize, list.length);
+                        const chunk = list.slice(i, i + chunkSize);
+                        const subKey = `${key}_${chunkIndex}`;
+                        decks.learnedSubDecks[subKey] = chunk;
+
+                        const option = document.createElement('option');
+                        option.value = `learned_${subKey}`;
+                        option.textContent = `${label} Learned ${start}-${end} (${chunk.length})`;
+                        if (currentDeck === option.value) option.selected = true;
+                        group.appendChild(option);
+                    }
+                }
+                dropdown.appendChild(group);
             });
         }
 
         function createSubDecks(itemList, prefix, dropdownId, defaultLabel) {
             const subDecks = {};
             const chunkSize = 100;
-
-            if (itemList.length === 0) {
-                subDecks['1-0'] = [];
-            } else {
-                for (let i = 0; i < itemList.length; i += chunkSize) {
-                    const start = i + 1;
-                    const end = Math.min(i + chunkSize, itemList.length);
-                    subDecks[`${start}-${end}`] = itemList.slice(i, i + chunkSize);
-                }
-            }
-
             const dropdown = document.getElementById(dropdownId);
+
             if (dropdown) {
                 dropdown.innerHTML = `<option value="">-- ${defaultLabel} --</option>`;
-                Object.keys(subDecks).forEach(range => {
+            }
+
+            if (itemList.length === 0) {
+                subDecks['0'] = [];
+                if (dropdown) {
                     const option = document.createElement('option');
-                    const deckId = `${prefix}_${range}`;
-                    option.value = deckId;
-                    option.textContent = `${defaultLabel} ${range} (${subDecks[range].length})`;
-                    if (currentDeck === deckId) option.selected = true;
+                    option.value = `${prefix}_0`;
+                    option.textContent = `${defaultLabel} (0)`;
+                    if (currentDeck === option.value) option.selected = true;
                     dropdown.appendChild(option);
-                });
+                }
+            } else {
+                for (let i = 0; i < itemList.length; i += chunkSize) {
+                    const chunkIndex = String(i / chunkSize);
+                    const start = i + 1;
+                    const end = Math.min(i + chunkSize, itemList.length);
+                    const chunk = itemList.slice(i, i + chunkSize);
+                    subDecks[chunkIndex] = chunk;
+
+                    if (dropdown) {
+                        const option = document.createElement('option');
+                        option.value = `${prefix}_${chunkIndex}`;
+                        option.textContent = `${defaultLabel} ${start}-${end} (${chunk.length})`;
+                        if (currentDeck === option.value) option.selected = true;
+                        dropdown.appendChild(option);
+                    }
+                }
             }
             return subDecks;
         }
@@ -584,12 +658,17 @@
                     fetchCollection(COLLECTIONS.b2),
                     fetchCollection(COLLECTIONS.c1),
                     fetchCollection(COLLECTIONS.c2),
+                    fetchCollection(COLLECTIONS.redewendung),
                     fetchCollection(COLLECTIONS.myWords),
                     fetchCollection(COLLECTIONS.learned),
                     fetchCollection(COLLECTIONS.favorites)
                 ]);
 
-                [decks.a1, decks.a2, decks.b1, decks.b2, decks.c1, decks.c2, decks.myWords, decks.learned, decks.favorites] = results;
+                [
+                    decks.a1, decks.a2, decks.b1, decks.b2, decks.c1, decks.c2,
+                    decks.redewendung, decks.myWords, decks.learned, decks.favorites
+                ] = results;
+
                 decks.myWords.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
                 refreshAllDropdowns();
@@ -684,7 +763,7 @@
             const currentWord = words[currentWordIndex];
             const { id, ...wordData } = currentWord;
 
-            // Tag with level when moving out of A1-C2
+            // Save origin level/deck when moving out of A1-C2 or Redewendung
             if (LEVELS.includes(sourceKey)) {
                 wordData.level = sourceKey;
             }
