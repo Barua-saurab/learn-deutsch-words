@@ -12,15 +12,6 @@
     </script>
 
     <style>
-        .deck-count {
-            font-size: 0.8rem;
-            background: rgba(0,0,0,0.1);
-            padding: 2px 6px;
-            border-radius: 10px;
-            margin-left: 5px;
-            font-weight: bold;
-        }
-      
         /* --- CSS VARIABLES & GLOBAL STYLES --- */
         :root {
             --primary: #007bff;
@@ -112,8 +103,6 @@
             font-weight: 500;
             transition: all 0.2s;
         }
-
-        .deck-btn.active { background: #d0d0d0; border-color: #999; }
 
         select.deck-btn {
             appearance: none;
@@ -298,8 +287,16 @@
         }
 
         .add-form h2 { margin-top: 0; margin-bottom: 10px; }
-        .add-form input { padding: 15px; font-size: 1.1rem; border: 2px solid #eee; border-radius: 10px; outline: none; transition: border-color 0.2s; }
-        .add-form input:focus { border-color: var(--primary); }
+        .add-form input, .add-form select {
+            padding: 15px;
+            font-size: 1.1rem;
+            border: 2px solid #eee;
+            border-radius: 10px;
+            outline: none;
+            transition: border-color 0.2s;
+            background: var(--white);
+        }
+        .add-form input:focus, .add-form select:focus { border-color: var(--primary); }
         #btn-save-word { background: var(--success); color: white; margin-top: 15px; }
         #save-msg { font-weight: bold; text-align: center; margin-top: 15px; }
 
@@ -325,17 +322,18 @@
 
     <main>
         <div class="deck-selector" id="deck-selector">
-            <button class="deck-btn static-deck-btn active" data-deck="b1">B1 Words <span class="deck-count" id="count-b1"></span></button>
-            <button class="deck-btn static-deck-btn" data-deck="b2">B2 Words <span class="deck-count" id="count-b2"></span></button>
-            
+            <select id="level-dropdown" class="deck-btn">
+                <option value="">-- Levels (A1-C2) --</option>
+            </select>
+
             <select id="learned-dropdown" class="deck-btn">
                 <option value="">-- Learned --</option>
             </select>
-            
+
             <select id="favorites-dropdown" class="deck-btn">
                 <option value="">-- Favorites --</option>
             </select>
-            
+
             <select id="mywords-dropdown" class="deck-btn">
                 <option value="">-- My Words --</option>
             </select>
@@ -354,7 +352,7 @@
                     </div>
                 </div>
             </div>
-            
+
             <div class="quick-actions">
                 <button id="btn-mark-learned" class="quick-btn">✅ Move to Learned</button>
                 <button id="btn-mark-favorite" class="quick-btn">⭐ Move to Favorites</button>
@@ -391,6 +389,15 @@
                 <input type="text" id="new-german" placeholder="German Word (e.g. Apfel)">
                 <input type="text" id="new-english" placeholder="English Translation (e.g. Apple)">
                 <input type="text" id="new-example" placeholder="Example Sentence">
+                <select id="new-level">
+                    <option value="">Level (Optional)</option>
+                    <option value="a1">A1</option>
+                    <option value="a2">A2</option>
+                    <option value="b1">B1</option>
+                    <option value="b2">B2</option>
+                    <option value="c1">C1</option>
+                    <option value="c2">C2</option>
+                </select>
                 <button id="btn-save-word" class="action-btn">Save Word</button>
                 <p id="save-msg"></p>
             </div>
@@ -415,9 +422,15 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
 
+        const LEVELS = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2'];
+
         const COLLECTIONS = {
+            a1: "A1",
+            a2: "A2",
             b1: "B1",
             b2: "B2",
+            c1: "C1",
+            c2: "C2",
             myWords: "myWords",
             learned: "learnedWords",
             favorites: "favoriteWords"
@@ -425,8 +438,7 @@
 
         /* --- STATE VARIABLES --- */
         let decks = {
-            b1: [],
-            b2: [],
+            a1: [], a2: [], b1: [], b2: [], c1: [], c2: [],
             learned: [],
             favorites: [],
             myWords: [],
@@ -450,13 +462,6 @@
             return deckId;
         }
 
-        function updateDeckCounts() {
-            const b1Count = document.getElementById('count-b1');
-            const b2Count = document.getElementById('count-b2');
-            if (b1Count) b1Count.textContent = decks.b1.length;
-            if (b2Count) b2Count.textContent = decks.b2.length;
-        }
-
         function sortWordsByDifficulty(wordList) {
             return wordList.sort((a, b) => (srsData[b.german] || 0) - (srsData[a.german] || 0));
         }
@@ -474,6 +479,51 @@
             sortWordsByDifficulty(words);
             currentWordIndex = 0;
             updateFlashcardUI();
+        }
+
+        /* --- DROPDOWN BUILDERS --- */
+        function buildLevelDropdown() {
+            const dropdown = document.getElementById('level-dropdown');
+            if (!dropdown) return;
+
+            dropdown.innerHTML = `<option value="">-- Levels (A1-C2) --</option>`;
+            LEVELS.forEach(lvl => {
+                const option = document.createElement('option');
+                option.value = lvl;
+                option.textContent = `${lvl.toUpperCase()} Words (${decks[lvl].length})`;
+                if (currentDeck === lvl) option.selected = true;
+                dropdown.appendChild(option);
+            });
+        }
+
+        function buildLearnedDropdown() {
+            const groups = { a1: [], a2: [], b1: [], b2: [], c1: [], c2: [], other: [] };
+
+            decks.learned.forEach(word => {
+                const lvl = (word.level || '').toLowerCase();
+                if (groups[lvl]) {
+                    groups[lvl].push(word);
+                } else {
+                    groups.other.push(word);
+                }
+            });
+
+            decks.learnedSubDecks = groups;
+
+            const dropdown = document.getElementById('learned-dropdown');
+            if (!dropdown) return;
+
+            dropdown.innerHTML = `<option value="">-- Learned --</option>`;
+            [...LEVELS, 'other'].forEach(key => {
+                if (key === 'other' && groups.other.length === 0) return;
+                const option = document.createElement('option');
+                const deckId = `learned_${key}`;
+                const label = key === 'other' ? 'Other Learned' : `${key.toUpperCase()} Learned`;
+                option.value = deckId;
+                option.textContent = `${label} (${groups[key].length})`;
+                if (currentDeck === deckId) option.selected = true;
+                dropdown.appendChild(option);
+            });
         }
 
         function createSubDecks(itemList, prefix, dropdownId, defaultLabel) {
@@ -505,9 +555,10 @@
             return subDecks;
         }
 
-        function processAllSubDecks() {
+        function refreshAllDropdowns() {
+            buildLevelDropdown();
+            buildLearnedDropdown();
             decks.myWordsSubDecks = createSubDecks(decks.myWords, 'myWords', 'mywords-dropdown', 'My Words');
-            decks.learnedSubDecks = createSubDecks(decks.learned, 'learned', 'learned-dropdown', 'Learned');
             decks.favoritesSubDecks = createSubDecks(decks.favorites, 'favorites', 'favorites-dropdown', 'Favorites');
         }
 
@@ -526,24 +577,22 @@
 
         async function fetchAllData() {
             try {
-                const [b1, b2, myWords, learned, favorites] = await Promise.all([
+                const results = await Promise.all([
+                    fetchCollection(COLLECTIONS.a1),
+                    fetchCollection(COLLECTIONS.a2),
                     fetchCollection(COLLECTIONS.b1),
                     fetchCollection(COLLECTIONS.b2),
+                    fetchCollection(COLLECTIONS.c1),
+                    fetchCollection(COLLECTIONS.c2),
                     fetchCollection(COLLECTIONS.myWords),
                     fetchCollection(COLLECTIONS.learned),
                     fetchCollection(COLLECTIONS.favorites)
                 ]);
 
-                myWords.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                [decks.a1, decks.a2, decks.b1, decks.b2, decks.c1, decks.c2, decks.myWords, decks.learned, decks.favorites] = results;
+                decks.myWords.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
-                decks.b1 = b1;
-                decks.b2 = b2;
-                decks.myWords = myWords;
-                decks.learned = learned;
-                decks.favorites = favorites;
-
-                processAllSubDecks();
-                updateDeckCounts();
+                refreshAllDropdowns();
                 setActiveWords();
             } catch (error) {
                 console.error("Error loading decks from Firestore:", error);
@@ -553,7 +602,6 @@
         /* --- DOM REFERENCES --- */
         const views = document.querySelectorAll('.view-section');
         const navBtns = document.querySelectorAll('.nav-btn');
-        const staticDeckBtns = document.querySelectorAll('.static-deck-btn');
         const flashcard = document.getElementById('flashcard');
         const wordGerman = document.getElementById('word-german');
         const wordEnglish = document.getElementById('word-english');
@@ -570,24 +618,12 @@
             });
         });
 
-        staticDeckBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.getElementById('mywords-dropdown').value = "";
-                document.getElementById('learned-dropdown').value = "";
-                document.getElementById('favorites-dropdown').value = "";
-                staticDeckBtns.forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                currentDeck = btn.dataset.deck;
-                setActiveWords();
-            });
-        });
-
-        ['mywords-dropdown', 'learned-dropdown', 'favorites-dropdown'].forEach(id => {
+        const dropdownIds = ['level-dropdown', 'learned-dropdown', 'favorites-dropdown', 'mywords-dropdown'];
+        dropdownIds.forEach(id => {
             document.getElementById(id).addEventListener('change', (e) => {
                 const selectedDeckId = e.target.value;
                 if (!selectedDeckId) return;
-                staticDeckBtns.forEach(b => b.classList.remove('active'));
-                ['mywords-dropdown', 'learned-dropdown', 'favorites-dropdown'].forEach(otherId => {
+                dropdownIds.forEach(otherId => {
                     if (otherId !== id) document.getElementById(otherId).value = "";
                 });
                 currentDeck = selectedDeckId;
@@ -648,19 +684,19 @@
             const currentWord = words[currentWordIndex];
             const { id, ...wordData } = currentWord;
 
-            try {
-                // 1. Add to target collection
-                const newDocRef = await addDoc(collection(db, COLLECTIONS[targetKey]), wordData);
+            // Tag with level when moving out of A1-C2
+            if (LEVELS.includes(sourceKey)) {
+                wordData.level = sourceKey;
+            }
 
-                // 2. Delete from source collection
+            try {
+                const newDocRef = await addDoc(collection(db, COLLECTIONS[targetKey]), wordData);
                 await deleteDoc(doc(db, COLLECTIONS[sourceKey], id));
 
-                // 3. Update lists on screen
                 decks[sourceKey] = decks[sourceKey].filter(w => w.id !== id);
                 decks[targetKey].push({ id: newDocRef.id, ...wordData });
 
-                processAllSubDecks();
-                updateDeckCounts();
+                refreshAllDropdowns();
                 setActiveWords();
             } catch (error) {
                 console.error(`Error moving word to ${targetKey}:`, error);
@@ -692,6 +728,7 @@
             const ger = document.getElementById('new-german').value.trim();
             const eng = document.getElementById('new-english').value.trim();
             const ex = document.getElementById('new-example').value.trim();
+            const lvl = document.getElementById('new-level').value;
             const msg = document.getElementById('save-msg');
 
             if (!ger || !eng) {
@@ -701,19 +738,22 @@
             }
 
             const newWord = { german: ger, english: eng, example: ex, createdAt: Date.now() };
+            if (lvl) newWord.level = lvl;
+
             msg.textContent = "Saving to database...";
             msg.style.color = "var(--warning)";
 
             try {
                 const docRef = await addDoc(collection(db, COLLECTIONS.myWords), newWord);
                 decks.myWords.push({ id: docRef.id, ...newWord });
-                processAllSubDecks();
+                refreshAllDropdowns();
 
                 if (currentDeck.startsWith('myWords_')) setActiveWords();
 
                 document.getElementById('new-german').value = '';
                 document.getElementById('new-english').value = '';
                 document.getElementById('new-example').value = '';
+                document.getElementById('new-level').value = '';
 
                 msg.textContent = "Word saved securely!";
                 msg.style.color = "var(--success)";
