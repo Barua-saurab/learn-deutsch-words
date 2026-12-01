@@ -43,15 +43,38 @@
             color: white;
             width: 100%;
             text-align: center;
-            padding: 2rem 0;
+            padding: 1.5rem 0 2rem 0;
             box-shadow: 0 2px 5px rgba(0,0,0,0.2);
         }
 
         header h1 {
-            margin: 0 0 1.5rem 0;
+            margin: 0 0 1rem 0;
             font-size: 2.2rem;
             letter-spacing: 1px;
         }
+
+        .auth-bar {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 1.2rem;
+            font-size: 0.95rem;
+        }
+
+        .auth-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            background: var(--primary);
+            color: white;
+            transition: opacity 0.2s;
+        }
+        .auth-btn.signout { background: var(--danger); }
+        .auth-btn:hover { opacity: 0.9; }
 
         nav {
             display: flex;
@@ -82,6 +105,20 @@
             padding: 30px 20px;
             box-sizing: border-box;
         }
+
+        /* --- SIGN IN GATE --- */
+        .login-box {
+            background: var(--white);
+            padding: 45px 30px;
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            text-align: center;
+            margin-top: 30px;
+        }
+
+        .login-box h2 { margin-top: 0; }
+        .login-box p { color: #555; margin-bottom: 25px; }
+        .login-box .auth-btn { padding: 14px 28px; font-size: 1.05rem; }
 
         /* --- DECK SELECTION STYLES --- */
         .deck-selector {
@@ -185,7 +222,7 @@
             line-height: 1.5;
         }
 
-        /* --- QUICK ACTION BUTTONS (Learned / Favorites) --- */
+        /* --- QUICK ACTION BUTTONS --- */
         .quick-actions {
             display: flex;
             justify-content: center;
@@ -312,7 +349,12 @@
 <body>
     <header>
         <h1>German Vocab Builder</h1>
-        <nav>
+        <div class="auth-bar">
+            <span id="user-status">Checking sign-in...</span>
+            <button id="btn-signin-header" class="auth-btn hidden">Sign in with Google</button>
+            <button id="btn-signout" class="auth-btn signout hidden">Sign Out</button>
+        </div>
+        <nav id="main-nav" class="hidden">
             <button class="nav-btn active" data-target="flashcard-section">Flashcards</button>
             <button class="nav-btn" data-target="quiz-section">Quiz</button>
             <button class="nav-btn" data-target="add-section">Add Word</button>
@@ -321,93 +363,102 @@
     </header>
 
     <main>
-        <div class="deck-selector" id="deck-selector">
-            <select id="level-dropdown" class="deck-btn">
-                <option value="">-- Levels & Decks --</option>
-            </select>
-
-            <select id="learned-dropdown" class="deck-btn">
-                <option value="">-- Learned --</option>
-            </select>
-
-            <select id="favorites-dropdown" class="deck-btn">
-                <option value="">-- Favorites --</option>
-            </select>
-
-            <select id="mywords-dropdown" class="deck-btn">
-                <option value="">-- My Words --</option>
-            </select>
+        <div id="login-gate" class="login-box hidden">
+            <h2>Welcome to German Vocab Builder</h2>
+            <p>Sign in with your Google account to save your own progress, learned words, and favorites.</p>
+            <button id="btn-signin-main" class="auth-btn">Sign in with Google</button>
         </div>
 
-        <section id="flashcard-section" class="view-section">
-            <div class="card-container" id="flashcard">
-                <div class="card-inner">
-                    <div class="card-front">
-                        <button id="btn-audio" title="Listen">🔊</button>
-                        <h2 id="word-german">Loading...</h2>
-                    </div>
-                    <div class="card-back">
-                        <h2 id="word-english"></h2>
-                        <p id="word-example"></p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="quick-actions">
-                <button id="btn-mark-learned" class="quick-btn">✅ Move to Learned</button>
-                <button id="btn-mark-favorite" class="quick-btn">⭐ Move to Favorites</button>
-            </div>
-
-            <div class="controls">
-                <div class="nav-controls">
-                    <button id="btn-prev" class="action-btn">Previous</button>
-                    <button id="btn-next" class="action-btn">Next</button>
-                </div>
-                <div class="difficulty-controls">
-                    <button class="diff-btn action-btn" data-level="easy">Easy</button>
-                    <button class="diff-btn action-btn" data-level="medium">Medium</button>
-                    <button class="diff-btn action-btn" data-level="hard">Hard</button>
-                </div>
-            </div>
-        </section>
-
-        <section id="quiz-section" class="view-section hidden">
-            <div class="quiz-card">
-                <h2>Quiz Mode</h2>
-                <p>Current Score: <span id="quiz-score">0</span></p>
-                <hr style="opacity: 0.1; margin: 25px 0;">
-                <h3 id="quiz-word">Loading...</h3>
-                <div id="quiz-options" class="options-grid"></div>
-                <p id="quiz-feedback"></p>
-                <button id="btn-next-quiz" class="action-btn hidden">Next Question</button>
-            </div>
-        </section>
-
-        <section id="add-section" class="view-section hidden">
-            <div class="add-form">
-                <h2>Add Your Own Word</h2>
-                <input type="text" id="new-german" placeholder="German Word (e.g. Apfel)">
-                <input type="text" id="new-english" placeholder="English Translation (e.g. Apple)">
-                <input type="text" id="new-example" placeholder="Example Sentence">
-                <select id="new-level">
-                    <option value="">Level / Deck (Optional)</option>
-                    <option value="a1">A1</option>
-                    <option value="a2">A2</option>
-                    <option value="b1">B1</option>
-                    <option value="b2">B2</option>
-                    <option value="c1">C1</option>
-                    <option value="c2">C2</option>
-                    <option value="redewendung">Redewendung</option>
+        <div id="app-content" class="hidden">
+            <div class="deck-selector" id="deck-selector">
+                <select id="level-dropdown" class="deck-btn">
+                    <option value="">-- Levels & Decks --</option>
                 </select>
-                <button id="btn-save-word" class="action-btn">Save Word</button>
-                <p id="save-msg"></p>
+
+                <select id="learned-dropdown" class="deck-btn">
+                    <option value="">-- Learned --</option>
+                </select>
+
+                <select id="favorites-dropdown" class="deck-btn">
+                    <option value="">-- Favorites --</option>
+                </select>
+
+                <select id="mywords-dropdown" class="deck-btn">
+                    <option value="">-- My Words --</option>
+                </select>
             </div>
-        </section>
+
+            <section id="flashcard-section" class="view-section">
+                <div class="card-container" id="flashcard">
+                    <div class="card-inner">
+                        <div class="card-front">
+                            <button id="btn-audio" title="Listen">🔊</button>
+                            <h2 id="word-german">Loading...</h2>
+                        </div>
+                        <div class="card-back">
+                            <h2 id="word-english"></h2>
+                            <p id="word-example"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="quick-actions">
+                    <button id="btn-mark-learned" class="quick-btn">✅ Move to Learned</button>
+                    <button id="btn-copy-favorite" class="quick-btn">⭐ Copy to Favorites</button>
+                </div>
+
+                <div class="controls">
+                    <div class="nav-controls">
+                        <button id="btn-prev" class="action-btn">Previous</button>
+                        <button id="btn-next" class="action-btn">Next</button>
+                    </div>
+                    <div class="difficulty-controls">
+                        <button class="diff-btn action-btn" data-level="easy">Easy</button>
+                        <button class="diff-btn action-btn" data-level="medium">Medium</button>
+                        <button class="diff-btn action-btn" data-level="hard">Hard</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="quiz-section" class="view-section hidden">
+                <div class="quiz-card">
+                    <h2>Quiz Mode</h2>
+                    <p>Current Score: <span id="quiz-score">0</span></p>
+                    <hr style="opacity: 0.1; margin: 25px 0;">
+                    <h3 id="quiz-word">Loading...</h3>
+                    <div id="quiz-options" class="options-grid"></div>
+                    <p id="quiz-feedback"></p>
+                    <button id="btn-next-quiz" class="action-btn hidden">Next Question</button>
+                </div>
+            </section>
+
+            <section id="add-section" class="view-section hidden">
+                <div class="add-form">
+                    <h2>Add Your Own Word</h2>
+                    <input type="text" id="new-german" placeholder="German Word (e.g. Apfel)">
+                    <input type="text" id="new-english" placeholder="English Translation (e.g. Apple)">
+                    <input type="text" id="new-example" placeholder="Example Sentence">
+                    <select id="new-level">
+                        <option value="">Level / Deck (Optional)</option>
+                        <option value="a1">A1</option>
+                        <option value="a2">A2</option>
+                        <option value="b1">B1</option>
+                        <option value="b2">B2</option>
+                        <option value="c1">C1</option>
+                        <option value="c2">C2</option>
+                        <option value="redewendung">Redewendung</option>
+                    </select>
+                    <button id="btn-save-word" class="action-btn">Save Word</button>
+                    <p id="save-msg"></p>
+                </div>
+            </section>
+        </div>
     </main>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
         import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
 
         /* --- FIREBASE SETUP --- */
         const firebaseConfig = {
@@ -422,29 +473,37 @@
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
+        const auth = getAuth(app);
+        const provider = new GoogleAuthProvider();
+
+        // Owner email keeps using the original top-level collections
+        const OWNER_EMAIL = "saurabbgct@gmail.com";
 
         const LEVELS = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2', 'redewendung'];
 
-        const COLLECTIONS = {
+        const MASTER_COLLECTIONS = {
             a1: "A1",
             a2: "A2",
             b1: "B1",
             b2: "B2",
             c1: "C1",
             c2: "C2",
-            redewendung: "Redewendung",
+            redewendung: "Redewendung"
+        };
+
+        const USER_COLLECTION_NAMES = {
             myWords: "myWords",
             learned: "learnedWords",
             favorites: "favoriteWords"
         };
 
         /* --- STATE VARIABLES --- */
+        let currentUser = null;
         let decks = {
             a1: [], a2: [], b1: [], b2: [], c1: [], c2: [], redewendung: [],
             learned: [],
             favorites: [],
             myWords: [],
-            levelSubDecks: {},
             myWordsSubDecks: {},
             learnedSubDecks: {},
             favoritesSubDecks: {}
@@ -457,6 +516,23 @@
         let quizScore = 0;
         let currentQuizWord = null;
 
+        /* --- USER COLLECTION PATHS --- */
+        function isOwner() {
+            return currentUser && currentUser.email === OWNER_EMAIL;
+        }
+
+        function getUserCol(key) {
+            const colName = USER_COLLECTION_NAMES[key];
+            if (isOwner()) return collection(db, colName);
+            return collection(db, "users", currentUser.uid, colName);
+        }
+
+        function getUserDoc(key, docId) {
+            const colName = USER_COLLECTION_NAMES[key];
+            if (isOwner()) return doc(db, colName, docId);
+            return doc(db, "users", currentUser.uid, colName, docId);
+        }
+
         /* --- HELPERS --- */
         function formatDeckLabel(key) {
             if (key === 'redewendung') return 'Redewendung';
@@ -465,7 +541,6 @@
         }
 
         function getBaseDeckKey(deckId) {
-            if (deckId.startsWith('level_')) return deckId.split('_')[1];
             if (deckId.startsWith('myWords_')) return 'myWords';
             if (deckId.startsWith('learned_')) return 'learned';
             if (deckId.startsWith('favorites_')) return 'favorites';
@@ -477,9 +552,7 @@
         }
 
         function setActiveWords() {
-            if (currentDeck.startsWith('level_')) {
-                words = [...(decks.levelSubDecks[currentDeck.replace('level_', '')] || [])];
-            } else if (currentDeck.startsWith('myWords_')) {
+            if (currentDeck.startsWith('myWords_')) {
                 words = [...(decks.myWordsSubDecks[currentDeck.replace('myWords_', '')] || [])];
             } else if (currentDeck.startsWith('learned_')) {
                 words = [...(decks.learnedSubDecks[currentDeck.replace('learned_', '')] || [])];
@@ -610,8 +683,8 @@
         }
 
         /* --- LOAD ALL DECKS FROM FIRESTORE --- */
-        async function fetchCollection(collectionName) {
-            const snapshot = await getDocs(collection(db, collectionName));
+        async function fetchFromRef(colRef) {
+            const snapshot = await getDocs(colRef);
             const list = [];
             snapshot.forEach(d => {
                 const data = d.data();
@@ -623,33 +696,91 @@
         }
 
         async function fetchAllData() {
+            if (!currentUser) return;
+            wordGerman.textContent = "Loading...";
             try {
-                const results = await Promise.all([
-                    fetchCollection(COLLECTIONS.a1),
-                    fetchCollection(COLLECTIONS.a2),
-                    fetchCollection(COLLECTIONS.b1),
-                    fetchCollection(COLLECTIONS.b2),
-                    fetchCollection(COLLECTIONS.c1),
-                    fetchCollection(COLLECTIONS.c2),
-                    fetchCollection(COLLECTIONS.redewendung),
-                    fetchCollection(COLLECTIONS.myWords),
-                    fetchCollection(COLLECTIONS.learned),
-                    fetchCollection(COLLECTIONS.favorites)
+                const [
+                    a1, a2, b1, b2, c1, c2, redewendung,
+                    myWords, learned, favorites
+                ] = await Promise.all([
+                    fetchFromRef(collection(db, MASTER_COLLECTIONS.a1)),
+                    fetchFromRef(collection(db, MASTER_COLLECTIONS.a2)),
+                    fetchFromRef(collection(db, MASTER_COLLECTIONS.b1)),
+                    fetchFromRef(collection(db, MASTER_COLLECTIONS.b2)),
+                    fetchFromRef(collection(db, MASTER_COLLECTIONS.c1)),
+                    fetchFromRef(collection(db, MASTER_COLLECTIONS.c2)),
+                    fetchFromRef(collection(db, MASTER_COLLECTIONS.redewendung)),
+                    fetchFromRef(getUserCol('myWords')),
+                    fetchFromRef(getUserCol('learned')),
+                    fetchFromRef(getUserCol('favorites'))
                 ]);
 
-                [
-                    decks.a1, decks.a2, decks.b1, decks.b2, decks.c1, decks.c2,
-                    decks.redewendung, decks.myWords, decks.learned, decks.favorites
-                ] = results;
+                // Hide words this user already moved to Learned from the shared master decks
+                const learnedSet = new Set(learned.map(w => w.german));
 
-                decks.myWords.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                decks.a1 = a1.filter(w => !learnedSet.has(w.german));
+                decks.a2 = a2.filter(w => !learnedSet.has(w.german));
+                decks.b1 = b1.filter(w => !learnedSet.has(w.german));
+                decks.b2 = b2.filter(w => !learnedSet.has(w.german));
+                decks.c1 = c1.filter(w => !learnedSet.has(w.german));
+                decks.c2 = c2.filter(w => !learnedSet.has(w.german));
+                decks.redewendung = redewendung.filter(w => !learnedSet.has(w.german));
+
+                myWords.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                decks.myWords = myWords;
+                decks.learned = learned;
+                decks.favorites = favorites;
 
                 refreshAllDropdowns();
                 setActiveWords();
             } catch (error) {
                 console.error("Error loading decks from Firestore:", error);
+                wordGerman.textContent = "Error loading decks.";
             }
         }
+
+        /* --- AUTHENTICATION --- */
+        const userStatus = document.getElementById('user-status');
+        const btnSignInHeader = document.getElementById('btn-signin-header');
+        const btnSignInMain = document.getElementById('btn-signin-main');
+        const btnSignOut = document.getElementById('btn-signout');
+        const mainNav = document.getElementById('main-nav');
+        const loginGate = document.getElementById('login-gate');
+        const appContent = document.getElementById('app-content');
+
+        async function handleSignIn() {
+            try {
+                await signInWithPopup(auth, provider);
+            } catch (error) {
+                console.error("Sign-in error:", error);
+                alert("Sign-in failed. Make sure Google Sign-In is enabled and your domain is authorized in Firebase.");
+            }
+        }
+
+        btnSignInHeader.addEventListener('click', handleSignIn);
+        btnSignInMain.addEventListener('click', handleSignIn);
+        btnSignOut.addEventListener('click', () => signOut(auth));
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (user) {
+                userStatus.textContent = `Signed in as ${user.displayName || user.email}`;
+                btnSignInHeader.classList.add('hidden');
+                btnSignOut.classList.remove('hidden');
+                mainNav.classList.remove('hidden');
+                loginGate.classList.add('hidden');
+                appContent.classList.remove('hidden');
+                currentDeck = 'b1';
+                fetchAllData();
+            } else {
+                userStatus.textContent = "Not signed in";
+                btnSignInHeader.classList.remove('hidden');
+                btnSignOut.classList.add('hidden');
+                mainNav.classList.add('hidden');
+                loginGate.classList.remove('hidden');
+                appContent.classList.add('hidden');
+            }
+        });
 
         /* --- DOM REFERENCES --- */
         const views = document.querySelectorAll('.view-section');
@@ -727,36 +858,73 @@
             updateFlashcardUI();
         });
 
-        /* --- TRUE MOVE BETWEEN FIRESTORE DECKS --- */
-        async function moveCurrentWord(targetKey) {
-            if (!words || words.length === 0) return;
+        /* --- MOVE TO LEARNED --- */
+        document.getElementById('btn-mark-learned').addEventListener('click', async () => {
+            if (!currentUser || !words || words.length === 0) return;
             const sourceKey = getBaseDeckKey(currentDeck);
-            if (sourceKey === targetKey) return;
+            if (sourceKey === 'learned') return;
 
             const currentWord = words[currentWordIndex];
             const { id, ...wordData } = currentWord;
 
-            // Save origin level/deck when moving out of A1-C2 or Redewendung
             if (LEVELS.includes(sourceKey)) {
                 wordData.level = sourceKey;
             }
 
             try {
-                const newDocRef = await addDoc(collection(db, COLLECTIONS[targetKey]), wordData);
-                await deleteDoc(doc(db, COLLECTIONS[sourceKey], id));
+                // Save to user's Learned collection if not already there
+                if (!decks.learned.some(w => w.german === currentWord.german)) {
+                    const newDocRef = await addDoc(getUserCol('learned'), wordData);
+                    decks.learned.push({ id: newDocRef.id, ...wordData });
+                }
 
-                decks[sourceKey] = decks[sourceKey].filter(w => w.id !== id);
-                decks[targetKey].push({ id: newDocRef.id, ...wordData });
+                // Delete from user's personal deck if moving from My Words or Favorites
+                if (sourceKey === 'myWords' || sourceKey === 'favorites') {
+                    await deleteDoc(getUserDoc(sourceKey, id));
+                    decks[sourceKey] = decks[sourceKey].filter(w => w.id !== id);
+                } else if (LEVELS.includes(sourceKey)) {
+                    // Remove from active view (stays hidden via Learned list on reload, keeping master deck safe for other users)
+                    decks[sourceKey] = decks[sourceKey].filter(w => w.german !== currentWord.german);
+                }
 
                 refreshAllDropdowns();
                 setActiveWords();
             } catch (error) {
-                console.error(`Error moving word to ${targetKey}:`, error);
+                console.error("Error moving word to learned:", error);
             }
-        }
+        });
 
-        document.getElementById('btn-mark-learned').addEventListener('click', () => moveCurrentWord('learned'));
-        document.getElementById('btn-mark-favorite').addEventListener('click', () => moveCurrentWord('favorites'));
+        /* --- COPY TO FAVORITES --- */
+        const btnCopyFav = document.getElementById('btn-copy-favorite');
+        btnCopyFav.addEventListener('click', async () => {
+            if (!currentUser || !words || words.length === 0) return;
+            const sourceKey = getBaseDeckKey(currentDeck);
+            if (sourceKey === 'favorites') return;
+
+            const currentWord = words[currentWordIndex];
+
+            if (decks.favorites.some(w => w.german === currentWord.german)) {
+                btnCopyFav.textContent = "⭐ Already in Favorites";
+                setTimeout(() => btnCopyFav.textContent = "⭐ Copy to Favorites", 1200);
+                return;
+            }
+
+            const { id, ...wordData } = currentWord;
+            if (LEVELS.includes(sourceKey)) {
+                wordData.level = sourceKey;
+            }
+
+            try {
+                const newDocRef = await addDoc(getUserCol('favorites'), wordData);
+                decks.favorites.push({ id: newDocRef.id, ...wordData });
+
+                refreshAllDropdowns();
+                btnCopyFav.textContent = "⭐ Copied!";
+                setTimeout(() => btnCopyFav.textContent = "⭐ Copy to Favorites", 1200);
+            } catch (error) {
+                console.error("Error copying word to favorites:", error);
+            }
+        });
 
         /* --- DIFFICULTY SORTING (SESSION ONLY) --- */
         document.querySelectorAll('.diff-btn').forEach(btn => {
@@ -777,6 +945,7 @@
 
         /* --- ADD WORD --- */
         document.getElementById('btn-save-word').addEventListener('click', async () => {
+            if (!currentUser) return;
             const ger = document.getElementById('new-german').value.trim();
             const eng = document.getElementById('new-english').value.trim();
             const ex = document.getElementById('new-example').value.trim();
@@ -796,7 +965,7 @@
             msg.style.color = "var(--warning)";
 
             try {
-                const docRef = await addDoc(collection(db, COLLECTIONS.myWords), newWord);
+                const docRef = await addDoc(getUserCol('myWords'), newWord);
                 decks.myWords.push({ id: docRef.id, ...newWord });
                 refreshAllDropdowns();
 
@@ -874,9 +1043,6 @@
         }
 
         document.getElementById('btn-next-quiz').addEventListener('click', loadQuizQuestion);
-
-        /* --- START --- */
-        window.addEventListener('DOMContentLoaded', fetchAllData);
     </script>
 </body>
 </html>
