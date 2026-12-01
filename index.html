@@ -415,6 +415,14 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
 
+        const COLLECTIONS = {
+            b1: "B1",
+            b2: "B2",
+            myWords: "myWords",
+            learned: "learnedWords",
+            favorites: "favoriteWords"
+        };
+
         /* --- STATE VARIABLES --- */
         let decks = {
             b1: [],
@@ -428,53 +436,46 @@
         };
 
         let currentDeck = 'b1';
-        let words = []; 
+        let words = [];
         let currentWordIndex = 0;
-        let srsData = JSON.parse(localStorage.getItem('germanSrsData')) || {}; 
-        let completedWords = JSON.parse(localStorage.getItem('germanCompletedWords')) || [];
+        let srsData = {};
         let quizScore = 0;
         let currentQuizWord = null;
 
-        /* --- UPDATE DECK COUNTS --- */
+        /* --- HELPERS --- */
+        function getBaseDeckKey(deckId) {
+            if (deckId.startsWith('myWords_')) return 'myWords';
+            if (deckId.startsWith('learned_')) return 'learned';
+            if (deckId.startsWith('favorites_')) return 'favorites';
+            return deckId;
+        }
+
         function updateDeckCounts() {
-            if (document.getElementById('count-b1')) {
-                document.getElementById('count-b1').textContent = decks.b1.length - decks.b1.filter(w => completedWords.includes(w.german)).length;
-            }
-            if (document.getElementById('count-b2')) {
-                document.getElementById('count-b2').textContent = decks.b2.length - decks.b2.filter(w => completedWords.includes(w.german)).length;
-            }
+            const b1Count = document.getElementById('count-b1');
+            const b2Count = document.getElementById('count-b2');
+            if (b1Count) b1Count.textContent = decks.b1.length;
+            if (b2Count) b2Count.textContent = decks.b2.length;
         }
 
-        /* --- DIFFICULTY LOOP SORTING --- */
         function sortWordsByDifficulty(wordList) {
-            return wordList.sort((a, b) => {
-                const scoreA = srsData[a.german] || 0;
-                const scoreB = srsData[b.german] || 0;
-                return scoreB - scoreA;
-            });
+            return wordList.sort((a, b) => (srsData[b.german] || 0) - (srsData[a.german] || 0));
         }
 
-        /* --- ACTIVE DECK RESOLUTION --- */
         function setActiveWords() {
             if (currentDeck.startsWith('myWords_')) {
-                const range = currentDeck.split('_')[1];
-                words = decks.myWordsSubDecks[range] || [];
+                words = [...(decks.myWordsSubDecks[currentDeck.split('_')[1]] || [])];
             } else if (currentDeck.startsWith('learned_')) {
-                const range = currentDeck.split('_')[1];
-                words = decks.learnedSubDecks[range] || [];
+                words = [...(decks.learnedSubDecks[currentDeck.split('_')[1]] || [])];
             } else if (currentDeck.startsWith('favorites_')) {
-                const range = currentDeck.split('_')[1];
-                words = decks.favoritesSubDecks[range] || [];
+                words = [...(decks.favoritesSubDecks[currentDeck.split('_')[1]] || [])];
             } else {
-                const baseWords = decks[currentDeck] || [];
-                words = baseWords.filter(w => !completedWords.includes(w.german));
+                words = [...(decks[currentDeck] || [])];
             }
             sortWordsByDifficulty(words);
             currentWordIndex = 0;
             updateFlashcardUI();
         }
 
-        /* --- GENERIC SUBDECK CHUNKER --- */
         function createSubDecks(itemList, prefix, dropdownId, defaultLabel) {
             const subDecks = {};
             const chunkSize = 100;
@@ -497,14 +498,10 @@
                     const deckId = `${prefix}_${range}`;
                     option.value = deckId;
                     option.textContent = `${defaultLabel} ${range} (${subDecks[range].length})`;
-                    
-                    if (currentDeck === deckId) {
-                        option.selected = true;
-                    }
+                    if (currentDeck === deckId) option.selected = true;
                     dropdown.appendChild(option);
                 });
             }
-
             return subDecks;
         }
 
@@ -514,64 +511,46 @@
             decks.favoritesSubDecks = createSubDecks(decks.favorites, 'favorites', 'favorites-dropdown', 'Favorites');
         }
 
-        /* --- FETCH DATA --- */
-        function fetchAllDecks() {
-            const t = new Date().getTime();
-            Promise.all([
-                fetch(`b1.json?v=${t}`).then(res => res.ok ? res.json() : []).catch(() => []),
-                fetch(`b2.json?v=${t}`).then(res => res.ok ? res.json() : []).catch(() => [])
-            ]).then(([b1Data, b2Data]) => {
-                decks.b1 = b1Data;
-                decks.b2 = b2Data;
-                updateDeckCounts();
-                setActiveWords();
-            });
-        }
-
-        async function fetchMyWordsFromFirebase() {
-            try {
-                const querySnapshot = await getDocs(collection(db, "myWords"));
-                let onlineWords = [];
-                querySnapshot.forEach((doc) => {
-                    onlineWords.push(doc.data());
-                });
-                
-                onlineWords.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-                decks.myWords = onlineWords;
-                processAllSubDecks(); 
-
-                if (currentDeck.startsWith('myWords_')) {
-                    setActiveWords();
+        /* --- LOAD ALL DECKS FROM FIRESTORE --- */
+        async function fetchCollection(collectionName) {
+            const snapshot = await getDocs(collection(db, collectionName));
+            const list = [];
+            snapshot.forEach(d => {
+                const data = d.data();
+                if (data.german) {
+                    list.push({ id: d.id, ...data });
                 }
-            } catch (error) {
-                console.error("Error fetching words:", error);
-            }
+            });
+            return list;
         }
 
-        async function fetchLearnedAndFavoritesFromFirebase() {
+        async function fetchAllData() {
             try {
-                const learnedSnapshot = await getDocs(collection(db, "learnedWords"));
-                let learnedList = [];
-                learnedSnapshot.forEach(doc => learnedList.push(doc.data()));
-                decks.learned = learnedList;
+                const [b1, b2, myWords, learned, favorites] = await Promise.all([
+                    fetchCollection(COLLECTIONS.b1),
+                    fetchCollection(COLLECTIONS.b2),
+                    fetchCollection(COLLECTIONS.myWords),
+                    fetchCollection(COLLECTIONS.learned),
+                    fetchCollection(COLLECTIONS.favorites)
+                ]);
 
-                const favSnapshot = await getDocs(collection(db, "favoriteWords"));
-                let favList = [];
-                favSnapshot.forEach(doc => favList.push(doc.data()));
-                decks.favorites = favList;
+                myWords.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+                decks.b1 = b1;
+                decks.b2 = b2;
+                decks.myWords = myWords;
+                decks.learned = learned;
+                decks.favorites = favorites;
 
                 processAllSubDecks();
                 updateDeckCounts();
-
-                if (currentDeck.startsWith('learned_') || currentDeck.startsWith('favorites_')) {
-                    setActiveWords();
-                }
+                setActiveWords();
             } catch (error) {
-                console.error("Error fetching learned/favorites:", error);
+                console.error("Error loading decks from Firestore:", error);
             }
         }
 
-        /* --- DOM REFERENCES & STATIC LISTENERS --- */
+        /* --- DOM REFERENCES --- */
         const views = document.querySelectorAll('.view-section');
         const navBtns = document.querySelectorAll('.nav-btn');
         const staticDeckBtns = document.querySelectorAll('.static-deck-btn');
@@ -580,7 +559,7 @@
         const wordEnglish = document.getElementById('word-english');
         const wordExample = document.getElementById('word-example');
 
-        /* --- VIEW SWITCHING --- */
+        /* --- VIEW & DECK SWITCHING --- */
         navBtns.forEach(btn => {
             btn.addEventListener('click', () => {
                 navBtns.forEach(b => b.classList.remove('active'));
@@ -591,7 +570,6 @@
             });
         });
 
-        /* --- STATIC DECK SWITCHING --- */
         staticDeckBtns.forEach(btn => {
             btn.addEventListener('click', () => {
                 document.getElementById('mywords-dropdown').value = "";
@@ -599,44 +577,22 @@
                 document.getElementById('favorites-dropdown').value = "";
                 staticDeckBtns.forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
-                
                 currentDeck = btn.dataset.deck;
                 setActiveWords();
             });
         });
 
-        /* --- DROP-DOWN DECK SWITCHING --- */
-        document.getElementById('mywords-dropdown').addEventListener('change', (e) => {
-            const selectedDeckId = e.target.value;
-            if (selectedDeckId) {
+        ['mywords-dropdown', 'learned-dropdown', 'favorites-dropdown'].forEach(id => {
+            document.getElementById(id).addEventListener('change', (e) => {
+                const selectedDeckId = e.target.value;
+                if (!selectedDeckId) return;
                 staticDeckBtns.forEach(b => b.classList.remove('active'));
-                document.getElementById('learned-dropdown').value = "";
-                document.getElementById('favorites-dropdown').value = "";
+                ['mywords-dropdown', 'learned-dropdown', 'favorites-dropdown'].forEach(otherId => {
+                    if (otherId !== id) document.getElementById(otherId).value = "";
+                });
                 currentDeck = selectedDeckId;
                 setActiveWords();
-            }
-        });
-
-        document.getElementById('learned-dropdown').addEventListener('change', (e) => {
-            const selectedDeckId = e.target.value;
-            if (selectedDeckId) {
-                staticDeckBtns.forEach(b => b.classList.remove('active'));
-                document.getElementById('mywords-dropdown').value = "";
-                document.getElementById('favorites-dropdown').value = "";
-                currentDeck = selectedDeckId;
-                setActiveWords();
-            }
-        });
-
-        document.getElementById('favorites-dropdown').addEventListener('change', (e) => {
-            const selectedDeckId = e.target.value;
-            if (selectedDeckId) {
-                staticDeckBtns.forEach(b => b.classList.remove('active'));
-                document.getElementById('mywords-dropdown').value = "";
-                document.getElementById('learned-dropdown').value = "";
-                currentDeck = selectedDeckId;
-                setActiveWords();
-            }
+            });
         });
 
         document.getElementById('external-link-btn').addEventListener('click', () => {
@@ -647,24 +603,13 @@
         flashcard.addEventListener('click', () => flashcard.classList.toggle('flipped'));
 
         document.getElementById('btn-audio').addEventListener('click', (e) => {
-            e.stopPropagation(); 
+            e.stopPropagation();
             if (!words || !words[currentWordIndex]) return;
             const utterance = new SpeechSynthesisUtterance(words[currentWordIndex].german);
             utterance.lang = 'de-DE';
-            utterance.rate = 0.8; 
+            utterance.rate = 0.8;
             window.speechSynthesis.speak(utterance);
         });
-
-        function loadNextFlashcard() {
-            if (!words || words.length === 0) {
-                wordGerman.textContent = "No words here yet!";
-                wordEnglish.textContent = "Add some words to this deck.";
-                wordExample.textContent = "";
-                return;
-            }
-            currentWordIndex = (currentWordIndex + 1) % words.length;
-            updateFlashcardUI();
-        }
 
         function updateFlashcardUI() {
             flashcard.classList.remove('flipped');
@@ -675,125 +620,67 @@
                 return;
             }
             const word = words[currentWordIndex];
-            if (word) {
-                wordGerman.textContent = word.german || "No German key";
-                wordEnglish.textContent = word.english || "No English key";
-                
-                if (Array.isArray(word.example)) {
-                    wordExample.textContent = word.example.join('\n');
-                } else {
-                    wordExample.textContent = word.example || "";
-                }
-            }
+            wordGerman.textContent = word.german || "No German key";
+            wordEnglish.textContent = word.english || "No English key";
+            wordExample.textContent = Array.isArray(word.example)
+                ? word.example.join('\n')
+                : (word.example || "");
         }
 
-        document.getElementById('btn-next').addEventListener('click', loadNextFlashcard);
+        document.getElementById('btn-next').addEventListener('click', () => {
+            if (!words || words.length === 0) return;
+            currentWordIndex = (currentWordIndex + 1) % words.length;
+            updateFlashcardUI();
+        });
+
         document.getElementById('btn-prev').addEventListener('click', () => {
             if (!words || words.length === 0) return;
             currentWordIndex = (currentWordIndex > 0) ? currentWordIndex - 1 : words.length - 1;
             updateFlashcardUI();
         });
 
-        /* --- MOVE TO LEARNED --- */
-        document.getElementById('btn-mark-learned').addEventListener('click', async () => {
+        /* --- TRUE MOVE BETWEEN FIRESTORE DECKS --- */
+        async function moveCurrentWord(targetKey) {
             if (!words || words.length === 0) return;
-            if (currentDeck.startsWith('learned_')) return;
+            const sourceKey = getBaseDeckKey(currentDeck);
+            if (sourceKey === targetKey) return;
 
             const currentWord = words[currentWordIndex];
-            
-            // Track as completed so it hides from static B1/B2 decks
-            if (!completedWords.includes(currentWord.german)) {
-                completedWords.push(currentWord.german);
-                localStorage.setItem('germanCompletedWords', JSON.stringify(completedWords));
+            const { id, ...wordData } = currentWord;
+
+            try {
+                // 1. Add to target collection
+                const newDocRef = await addDoc(collection(db, COLLECTIONS[targetKey]), wordData);
+
+                // 2. Delete from source collection
+                await deleteDoc(doc(db, COLLECTIONS[sourceKey], id));
+
+                // 3. Update lists on screen
+                decks[sourceKey] = decks[sourceKey].filter(w => w.id !== id);
+                decks[targetKey].push({ id: newDocRef.id, ...wordData });
+
+                processAllSubDecks();
+                updateDeckCounts();
+                setActiveWords();
+            } catch (error) {
+                console.error(`Error moving word to ${targetKey}:`, error);
             }
+        }
 
-            // Save to Learned cloud collection
-            if (!decks.learned.some(w => w.german === currentWord.german)) {
-                decks.learned.push(currentWord);
-                try {
-                    await addDoc(collection(db, "learnedWords"), currentWord);
-                } catch (error) {
-                    console.error("Error saving learned word to cloud:", error);
-                }
-            }
+        document.getElementById('btn-mark-learned').addEventListener('click', () => moveCurrentWord('learned'));
+        document.getElementById('btn-mark-favorite').addEventListener('click', () => moveCurrentWord('favorites'));
 
-            // Clean up if it was in custom "My Words"
-            if (currentDeck.startsWith('myWords_')) {
-                try {
-                    const querySnapshot = await getDocs(collection(db, "myWords"));
-                    querySnapshot.forEach(async (document) => {
-                        if (document.data().german === currentWord.german) {
-                            await deleteDoc(doc(db, "myWords", document.id));
-                        }
-                    });
-                    decks.myWords = decks.myWords.filter(w => w.german !== currentWord.german);
-                } catch (error) {
-                    console.error("Error removing from myWords:", error);
-                }
-            }
-
-            processAllSubDecks();
-            setActiveWords();
-            updateDeckCounts();
-        });
-
-        /* --- MOVE TO FAVORITES --- */
-        document.getElementById('btn-mark-favorite').addEventListener('click', async () => {
-            if (!words || words.length === 0) return;
-            if (currentDeck.startsWith('favorites_')) return;
-
-            const currentWord = words[currentWordIndex];
-            
-            // Track as completed so it hides from static B1/B2 decks
-            if (!completedWords.includes(currentWord.german)) {
-                completedWords.push(currentWord.german);
-                localStorage.setItem('germanCompletedWords', JSON.stringify(completedWords));
-            }
-
-            // Save to Favorites cloud collection
-            if (!decks.favorites.some(w => w.german === currentWord.german)) {
-                decks.favorites.push(currentWord);
-                try {
-                    await addDoc(collection(db, "favoriteWords"), currentWord);
-                } catch (error) {
-                    console.error("Error saving favorite word to cloud:", error);
-                }
-            }
-
-            // Clean up if it was in custom "My Words"
-            if (currentDeck.startsWith('myWords_')) {
-                try {
-                    const querySnapshot = await getDocs(collection(db, "myWords"));
-                    querySnapshot.forEach(async (document) => {
-                        if (document.data().german === currentWord.german) {
-                            await deleteDoc(doc(db, "myWords", document.id));
-                        }
-                    });
-                    decks.myWords = decks.myWords.filter(w => w.german !== currentWord.german);
-                } catch (error) {
-                    console.error("Error removing from myWords:", error);
-                }
-            }
-
-            processAllSubDecks();
-            setActiveWords();
-            updateDeckCounts();
-        });
-
-        /* --- SRS & DIFFICULTY LOOP --- */
+        /* --- DIFFICULTY SORTING (SESSION ONLY) --- */
         document.querySelectorAll('.diff-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 if (!words || words.length === 0) return;
                 const level = e.target.dataset.level;
-                const currentWordObj = words[currentWordIndex];
-                const currentWordKey = currentWordObj.german;
-                
-                if (level === 'easy') srsData[currentWordKey] = 1;
-                if (level === 'medium') srsData[currentWordKey] = 2;
-                if (level === 'hard') srsData[currentWordKey] = 4;
-                
-                localStorage.setItem('germanSrsData', JSON.stringify(srsData));
-                
+                const key = words[currentWordIndex].german;
+
+                if (level === 'easy') srsData[key] = 1;
+                if (level === 'medium') srsData[key] = 2;
+                if (level === 'hard') srsData[key] = 4;
+
                 sortWordsByDifficulty(words);
                 currentWordIndex = 0;
                 updateFlashcardUI();
@@ -813,29 +700,21 @@
                 return;
             }
 
-            const newWord = { 
-                german: ger, 
-                english: eng, 
-                example: ex,
-                createdAt: Date.now() 
-            };
-            
+            const newWord = { german: ger, english: eng, example: ex, createdAt: Date.now() };
             msg.textContent = "Saving to database...";
             msg.style.color = "var(--warning)";
 
             try {
-                await addDoc(collection(db, "myWords"), newWord);
-                decks.myWords.push(newWord);
-                processAllSubDecks(); 
-                
-                if (currentDeck.startsWith('myWords_')) {
-                    setActiveWords();
-                }
+                const docRef = await addDoc(collection(db, COLLECTIONS.myWords), newWord);
+                decks.myWords.push({ id: docRef.id, ...newWord });
+                processAllSubDecks();
+
+                if (currentDeck.startsWith('myWords_')) setActiveWords();
 
                 document.getElementById('new-german').value = '';
                 document.getElementById('new-english').value = '';
                 document.getElementById('new-example').value = '';
-                
+
                 msg.textContent = "Word saved securely!";
                 msg.style.color = "var(--success)";
                 setTimeout(() => msg.textContent = "", 2000);
@@ -856,7 +735,7 @@
             quizFeedback.textContent = '';
             document.getElementById('btn-next-quiz').classList.add('hidden');
             quizOptions.innerHTML = '';
-            
+
             if (!words || words.length < 4) {
                 quizWord.textContent = "Need at least 4 words in this deck to play.";
                 return;
@@ -883,23 +762,21 @@
         }
 
         function handleQuizAnswer(btn, selected) {
-            const buttons = document.querySelectorAll('.option-btn');
-            buttons.forEach(b => b.disabled = true);
+            document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
 
             if (selected === currentQuizWord.english) {
                 btn.classList.add('correct');
                 quizFeedback.textContent = 'Correct! Gut gemacht!';
                 quizFeedback.style.color = "var(--success)";
                 quizScore++;
-                srsData[currentQuizWord.german] = Math.max(1, (srsData[currentQuizWord.german] || 2) - 1); 
+                srsData[currentQuizWord.german] = Math.max(1, (srsData[currentQuizWord.german] || 2) - 1);
             } else {
                 btn.classList.add('incorrect');
                 quizFeedback.textContent = `Incorrect. Correct: ${currentQuizWord.english}`;
                 quizFeedback.style.color = "var(--danger)";
-                srsData[currentQuizWord.german] = (srsData[currentQuizWord.german] || 2) + 2; 
+                srsData[currentQuizWord.german] = (srsData[currentQuizWord.german] || 2) + 2;
             }
-            
-            localStorage.setItem('germanSrsData', JSON.stringify(srsData));
+
             quizScoreDisplay.textContent = quizScore;
             document.getElementById('btn-next-quiz').classList.remove('hidden');
         }
@@ -907,16 +784,7 @@
         document.getElementById('btn-next-quiz').addEventListener('click', loadQuizQuestion);
 
         /* --- START --- */
-        window.addEventListener('DOMContentLoaded', () => {
-            fetchAllData();
-            updateDeckCounts();
-        });
-
-        async function fetchAllData() {
-            fetchAllDecks();
-            await fetchMyWordsFromFirebase();
-            await fetchLearnedAndFavoritesFromFirebase();
-        }
+        window.addEventListener('DOMContentLoaded', fetchAllData);
     </script>
 </body>
 </html>
