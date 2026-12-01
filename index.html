@@ -109,16 +109,42 @@
         /* --- SIGN IN GATE --- */
         .login-box {
             background: var(--white);
-            padding: 45px 30px;
+            padding: 35px 30px;
             border-radius: 20px;
             box-shadow: var(--shadow);
             text-align: center;
-            margin-top: 30px;
+            margin: 20px auto 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            max-width: 400px;
         }
 
-        .login-box h2 { margin-top: 0; }
-        .login-box p { color: #555; margin-bottom: 25px; }
-        .login-box .auth-btn { padding: 14px 28px; font-size: 1.05rem; }
+        .login-box h2 { margin: 0; }
+        .login-box input {
+            padding: 12px;
+            font-size: 1rem;
+            border: 2px solid #eee;
+            border-radius: 8px;
+            outline: none;
+        }
+        .login-box input:focus { border-color: var(--primary); }
+        .login-box .auth-btn { padding: 12px; font-size: 1rem; width: 100%; }
+        .guest-btn { background: #6c757d; }
+        .auth-toggle {
+            font-size: 0.9rem;
+            color: var(--primary);
+            cursor: pointer;
+            background: none;
+            border: none;
+            text-decoration: underline;
+        }
+        #auth-error {
+            color: var(--danger);
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin: 0;
+        }
 
         /* --- DECK SELECTION STYLES --- */
         .deck-selector {
@@ -351,7 +377,6 @@
         <h1>German Vocab Builder</h1>
         <div class="auth-bar">
             <span id="user-status">Checking sign-in...</span>
-            <button id="btn-signin-header" class="auth-btn hidden">Sign in with Google</button>
             <button id="btn-signout" class="auth-btn signout hidden">Sign Out</button>
         </div>
         <nav id="main-nav" class="hidden">
@@ -364,9 +389,15 @@
 
     <main>
         <div id="login-gate" class="login-box hidden">
-            <h2>Welcome to German Vocab Builder</h2>
-            <p>Sign in with your Google account to save your own progress, learned words, and favorites.</p>
-            <button id="btn-signin-main" class="auth-btn">Sign in with Google</button>
+            <h2 id="auth-title">Log In</h2>
+            <input type="text" id="auth-name" class="hidden" placeholder="Your Name">
+            <input type="email" id="auth-email" placeholder="Email">
+            <input type="password" id="auth-password" placeholder="Password (min 6 chars)">
+            <p id="auth-error"></p>
+            <button id="btn-auth-submit" class="auth-btn">Log In</button>
+            <button id="btn-auth-toggle" class="auth-toggle">Need an account? Sign Up</button>
+            <hr style="width: 100%; opacity: 0.2; margin: 5px 0;">
+            <button id="btn-guest" class="auth-btn guest-btn">Continue as Guest</button>
         </div>
 
         <div id="app-content" class="hidden">
@@ -458,7 +489,15 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
         import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
-        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+        import {
+            getAuth,
+            createUserWithEmailAndPassword,
+            signInWithEmailAndPassword,
+            signInAnonymously,
+            updateProfile,
+            signOut,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
 
         /* --- FIREBASE SETUP --- */
         const firebaseConfig = {
@@ -474,7 +513,6 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const auth = getAuth(app);
-        const provider = new GoogleAuthProvider();
 
         // Owner email keeps using the original top-level collections
         const OWNER_EMAIL = "saurabbgct@gmail.com";
@@ -741,31 +779,73 @@
 
         /* --- AUTHENTICATION --- */
         const userStatus = document.getElementById('user-status');
-        const btnSignInHeader = document.getElementById('btn-signin-header');
-        const btnSignInMain = document.getElementById('btn-signin-main');
         const btnSignOut = document.getElementById('btn-signout');
         const mainNav = document.getElementById('main-nav');
         const loginGate = document.getElementById('login-gate');
         const appContent = document.getElementById('app-content');
 
-        async function handleSignIn() {
-            try {
-                await signInWithPopup(auth, provider);
-            } catch (error) {
-                console.error("Sign-in error:", error);
-                alert("Sign-in failed. Make sure Google Sign-In is enabled and your domain is authorized in Firebase.");
-            }
-        }
+        const authTitle = document.getElementById('auth-title');
+        const authName = document.getElementById('auth-name');
+        const authEmail = document.getElementById('auth-email');
+        const authPassword = document.getElementById('auth-password');
+        const authError = document.getElementById('auth-error');
+        const btnAuthSubmit = document.getElementById('btn-auth-submit');
+        const btnAuthToggle = document.getElementById('btn-auth-toggle');
 
-        btnSignInHeader.addEventListener('click', handleSignIn);
-        btnSignInMain.addEventListener('click', handleSignIn);
+        let isSignUpMode = false;
+
+        btnAuthToggle.addEventListener('click', () => {
+            isSignUpMode = !isSignUpMode;
+            authError.textContent = "";
+            authTitle.textContent = isSignUpMode ? "Sign Up" : "Log In";
+            btnAuthSubmit.textContent = isSignUpMode ? "Create Account" : "Log In";
+            btnAuthToggle.textContent = isSignUpMode ? "Already have an account? Log In" : "Need an account? Sign Up";
+            authName.classList.toggle('hidden', !isSignUpMode);
+        });
+
+        btnAuthSubmit.addEventListener('click', async () => {
+            const name = authName.value.trim();
+            const email = authEmail.value.trim();
+            const password = authPassword.value;
+            authError.textContent = "";
+
+            if (!email || !password) {
+                authError.textContent = "Please enter email and password.";
+                return;
+            }
+
+            try {
+                if (isSignUpMode) {
+                    const cred = await createUserWithEmailAndPassword(auth, email, password);
+                    if (name) {
+                        await updateProfile(cred.user, { displayName: name });
+                        userStatus.textContent = `Signed in as ${name}`;
+                    }
+                } else {
+                    await signInWithEmailAndPassword(auth, email, password);
+                }
+            } catch (error) {
+                authError.textContent = error.message.replace("Firebase: ", "");
+            }
+        });
+
+        document.getElementById('btn-guest').addEventListener('click', async () => {
+            authError.textContent = "";
+            try {
+                await signInAnonymously(auth);
+            } catch (error) {
+                authError.textContent = error.message.replace("Firebase: ", "");
+            }
+        });
+
         btnSignOut.addEventListener('click', () => signOut(auth));
 
         onAuthStateChanged(auth, (user) => {
             currentUser = user;
             if (user) {
-                userStatus.textContent = `Signed in as ${user.displayName || user.email}`;
-                btnSignInHeader.classList.add('hidden');
+                userStatus.textContent = user.isAnonymous
+                    ? "Signed in as Guest"
+                    : `Signed in as ${user.displayName || user.email}`;
                 btnSignOut.classList.remove('hidden');
                 mainNav.classList.remove('hidden');
                 loginGate.classList.add('hidden');
@@ -774,7 +854,6 @@
                 fetchAllData();
             } else {
                 userStatus.textContent = "Not signed in";
-                btnSignInHeader.classList.remove('hidden');
                 btnSignOut.classList.add('hidden');
                 mainNav.classList.add('hidden');
                 loginGate.classList.remove('hidden');
@@ -872,18 +951,15 @@
             }
 
             try {
-                // Save to user's Learned collection if not already there
                 if (!decks.learned.some(w => w.german === currentWord.german)) {
                     const newDocRef = await addDoc(getUserCol('learned'), wordData);
                     decks.learned.push({ id: newDocRef.id, ...wordData });
                 }
 
-                // Delete from user's personal deck if moving from My Words or Favorites
                 if (sourceKey === 'myWords' || sourceKey === 'favorites') {
                     await deleteDoc(getUserDoc(sourceKey, id));
                     decks[sourceKey] = decks[sourceKey].filter(w => w.id !== id);
                 } else if (LEVELS.includes(sourceKey)) {
-                    // Remove from active view (stays hidden via Learned list on reload, keeping master deck safe for other users)
                     decks[sourceKey] = decks[sourceKey].filter(w => w.german !== currentWord.german);
                 }
 
