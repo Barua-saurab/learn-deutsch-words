@@ -450,7 +450,7 @@
             favoritesSubDecks: {}
         };
 
-        let currentDeck = 'level_b1_0';
+        let currentDeck = 'b1';
         let words = [];
         let currentWordIndex = 0;
         let srsData = {};
@@ -493,46 +493,19 @@
             updateFlashcardUI();
         }
 
-        /* --- DROPDOWN BUILDERS (ALL CHUNKED BY 100) --- */
+        /* --- DROPDOWN BUILDERS --- */
         function buildLevelDropdown() {
             const dropdown = document.getElementById('level-dropdown');
             if (!dropdown) return;
 
-            decks.levelSubDecks = {};
-            const chunkSize = 100;
             dropdown.innerHTML = `<option value="">-- Levels & Decks --</option>`;
-
             LEVELS.forEach(lvl => {
-                const list = decks[lvl];
-                const label = formatDeckLabel(lvl);
-                const group = document.createElement('optgroup');
-                group.label = `${label} (${list.length})`;
-
-                if (list.length === 0) {
-                    const subKey = `${lvl}_0`;
-                    decks.levelSubDecks[subKey] = [];
-                    const option = document.createElement('option');
-                    option.value = `level_${subKey}`;
-                    option.textContent = `${label} (0)`;
-                    if (currentDeck === option.value) option.selected = true;
-                    group.appendChild(option);
-                } else {
-                    for (let i = 0; i < list.length; i += chunkSize) {
-                        const chunkIndex = i / chunkSize;
-                        const start = i + 1;
-                        const end = Math.min(i + chunkSize, list.length);
-                        const chunk = list.slice(i, i + chunkSize);
-                        const subKey = `${lvl}_${chunkIndex}`;
-                        decks.levelSubDecks[subKey] = chunk;
-
-                        const option = document.createElement('option');
-                        option.value = `level_${subKey}`;
-                        option.textContent = `${label} ${start}-${end} (${chunk.length})`;
-                        if (currentDeck === option.value) option.selected = true;
-                        group.appendChild(option);
-                    }
-                }
-                dropdown.appendChild(group);
+                const option = document.createElement('option');
+                option.value = lvl;
+                const label = lvl === 'redewendung' ? 'Redewendung' : `${lvl.toUpperCase()} Words`;
+                option.textContent = `${label} (${decks[lvl].length})`;
+                if (currentDeck === lvl) option.selected = true;
+                dropdown.appendChild(option);
             });
         }
 
