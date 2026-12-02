@@ -470,13 +470,7 @@
                     <input type="text" id="new-english" placeholder="English Translation (e.g. Apple)">
                     <input type="text" id="new-example" placeholder="Example Sentence">
                     <select id="new-level">
-                        <option value="">Level / Deck (Optional)</option>
-                        <option value="a1">A1</option>
-                        <option value="a2">A2</option>
-                        <option value="b1">B1</option>
-                        <option value="b2">B2</option>
-                        <option value="c1">C1</option>
-                        <option value="c2">C2</option>
+                        <option value="myWords">My Words</option>
                         <option value="redewendung">Redewendung</option>
                     </select>
                     <button id="btn-save-word" class="action-btn">Save Word</button>
@@ -1025,7 +1019,7 @@
             const ger = document.getElementById('new-german').value.trim();
             const eng = document.getElementById('new-english').value.trim();
             const ex = document.getElementById('new-example').value.trim();
-            const lvl = document.getElementById('new-level').value;
+            const targetDeck = document.getElementById('new-level').value;
             const msg = document.getElementById('save-msg');
 
             if (!ger || !eng) {
@@ -1035,22 +1029,26 @@
             }
 
             const newWord = { german: ger, english: eng, example: ex, createdAt: Date.now() };
-            if (lvl) newWord.level = lvl;
-
             msg.textContent = "Saving to database...";
             msg.style.color = "var(--warning)";
 
             try {
-                const docRef = await addDoc(getUserCol('myWords'), newWord);
-                decks.myWords.push({ id: docRef.id, ...newWord });
-                refreshAllDropdowns();
+                if (targetDeck === 'redewendung') {
+                    const docRef = await addDoc(collection(db, MASTER_COLLECTIONS.redewendung), newWord);
+                    decks.redewendung.push({ id: docRef.id, ...newWord });
+                    if (currentDeck === 'redewendung') setActiveWords();
+                } else {
+                    const docRef = await addDoc(getUserCol('myWords'), newWord);
+                    decks.myWords.push({ id: docRef.id, ...newWord });
+                    if (currentDeck.startsWith('myWords_')) setActiveWords();
+                }
 
-                if (currentDeck.startsWith('myWords_')) setActiveWords();
+                refreshAllDropdowns();
 
                 document.getElementById('new-german').value = '';
                 document.getElementById('new-english').value = '';
                 document.getElementById('new-example').value = '';
-                document.getElementById('new-level').value = '';
+                document.getElementById('new-level').value = 'myWords';
 
                 msg.textContent = "Word saved securely!";
                 msg.style.color = "var(--success)";
@@ -1061,7 +1059,6 @@
                 msg.style.color = "var(--danger)";
             }
         });
-
         /* --- QUIZ --- */
         const quizWord = document.getElementById('quiz-word');
         const quizOptions = document.getElementById('quiz-options');
