@@ -502,6 +502,7 @@
                 <button type="button" class="toggle-password" data-target="auth-confirm-password" title="Show/Hide Password">👁️</button>
             </div>
             <p id="auth-error"></p>
+            <button type="button" id="btn-resend-verify" class="auth-toggle hidden">Resend Verification Email</button>
             <button id="btn-auth-submit" class="auth-btn">Log In</button>
             <button id="btn-auth-toggle" class="auth-toggle">Need an account? Sign Up</button>
             <hr style="width: 100%; opacity: 0.2; margin: 5px 0;">
@@ -615,6 +616,7 @@
             createUserWithEmailAndPassword,
             signInWithEmailAndPassword,
             signInAnonymously,
+            sendEmailVerification,
             updateProfile,
             signOut,
             onAuthStateChanged
@@ -1019,10 +1021,18 @@
         const confirmPasswordWrapper = document.getElementById('confirm-password-wrapper');
         const authConfirmPassword = document.getElementById('auth-confirm-password');
         const authError = document.getElementById('auth-error');
+        const btnResendVerify = document.getElementById('btn-resend-verify');
         const btnAuthSubmit = document.getElementById('btn-auth-submit');
         const btnAuthToggle = document.getElementById('btn-auth-toggle');
 
         let isSignUpMode = false;
+        let isSigningUp = false;
+        let unverifiedUser = null;
+
+        function showAuthMessage(text, isSuccess = false) {
+            authError.textContent = text;
+            authError.style.color = isSuccess ? "var(--success)" : "var(--danger)";
+        }
 
         document.querySelectorAll('.toggle-password').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -1035,7 +1045,8 @@
 
         btnAuthToggle.addEventListener('click', () => {
             isSignUpMode = !isSignUpMode;
-            authError.textContent = "";
+            showAuthMessage("");
+            btnResendVerify.classList.add('hidden');
             authConfirmPassword.value = "";
             authTitle.textContent = isSignUpMode ? "Sign Up" : "Log In";
             btnAuthSubmit.textContent = isSignUpMode ? "Create Account" : "Log In";
@@ -1049,47 +1060,119 @@
             const email = authEmail.value.trim();
             const password = authPassword.value;
             const confirmPassword = authConfirmPassword.value;
-            authError.textContent = "";
+            showAuthMessage("");
+            btnResendVerify.classList.add('hidden');
 
             if (!email || !password) {
-                authError.textContent = "Please enter email and password.";
+                showAuthMessage("Please enter email and password.");
                 return;
             }
 
             if (isSignUpMode && password !== confirmPassword) {
-                authError.textContent = "Passwords do not match.";
+                showAuthMessage("Passwords do not match.");
                 return;
             }
 
             try {
                 if (isSignUpMode) {
+                    isSigningUp = true;
                     const cred = await createUserWithEmailAndPassword(auth, email, password);
                     if (name) {
                         await updateProfile(cred.user, { displayName: name });
-                        userStatus.textContent = `Signed in as ${name}`;
                     }
+                    await sendEmailVerification(cred.user);
+                    unverifiedUser = cred.user;
+                    await signOut(auth);
+                    isSigningUp = false;
+
+                    isSignUpMode = false;
+                    authTitle.textContent = "Log In";
+                    btnAuthSubmit.textContent = "Log In";
+                    btnAuthToggle.textContent = "Need an account? Sign Up";
+                    authName.classList.add('hidden');
+                    confirmPasswordWrapper.classList.add('hidden');
+                    authPassword.value = "";
+                    authConfirmPassword.value = "";
+
+                    showAuthMessage("Verification link sent! Check your email (and spam folder), then log in.", true);
+                    btnResendVerify.classList.remove('hidden');
                 } else {
                     await signInWithEmailAndPassword(auth, email, password);
                 }
             } catch (error) {
-                authError.textContent = error.message.replace("Firebase: ", "");
+                isSigningUp = false;
+                showAuthMessage(error.message.replace("Firebase: ", ""));
+            }
+        });
+
+        btnResendVerify.addEventListener('click', async () => {
+            try {
+                if (unverifiedUser) {
+                    await sendEmailVerification(unverifiedUser);
+                } else {
+                    const email = authEmail.value.trim();
+                    const password = authPassword.value;
+                    if (!email || !password) {
+                        showAuthMessage("Enter your email and password above, then click Resend.");
+                        return;
+                    }
+                    isSigningUp = true;
+                    const cred = await signInWithEmailAndPassword(auth, email, password);
+                    await sendEmailVerification(cred.user);
+                    await signOut(auth);
+                    isSigningUp = false;
+                }
+                showAuthMessage("Verification email sent again! Check your inbox.", true);
+                btnResendVerify.classList.add('hidden');
+            } catch (error) {
+                isSigningUp = false;
+                const email = authEmail.value.trim();
+                const password = authPassword.value;
+                if (email && password) {
+                    try {
+                        isSigningUp = true;
+                        const cred = await signInWithEmailAndPassword(auth, email, password);
+                        await sendEmailVerification(cred.user);
+                        await signOut(auth);
+                        isSigningUp = false;
+                        showAuthMessage("Verification email sent again! Check your inbox.", true);
+                        btnResendVerify.classList.add('hidden');
+                        return;
+                    } catch (innerErr) {
+                        isSigningUp = false;
+                    }
+                }
+                showAuthMessage(error.message.replace("Firebase: ", ""));
             }
         });
 
         document.getElementById('btn-guest').addEventListener('click', async () => {
-            authError.textContent = "";
+            showAuthMessage("");
+            btnResendVerify.classList.add('hidden');
             try {
                 await signInAnonymously(auth);
             } catch (error) {
-                authError.textContent = error.message.replace("Firebase: ", "");
+                showAuthMessage(error.message.replace("Firebase: ", ""));
             }
         });
 
         btnSignOut.addEventListener('click', () => signOut(auth));
 
-        onAuthStateChanged(auth, (user) => {
+        onAuthStateChanged(auth, async (user) => {
+            if (isSigningUp) return;
+
+            if (user && !user.isAnonymous && !user.emailVerified && user.email !== OWNER_EMAIL) {
+                unverifiedUser = user;
+                await signOut(auth);
+                showAuthMessage("Please verify your email first. Check your inbox for the link.");
+                btnResendVerify.classList.remove('hidden');
+                return;
+            }
+
             currentUser = user;
             if (user) {
+                unverifiedUser = null;
+                btnResendVerify.classList.add('hidden');
                 userStatus.textContent = user.isAnonymous
                     ? "Signed in as Guest"
                     : `Signed in as ${user.displayName || user.email}`;
