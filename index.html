@@ -1338,43 +1338,52 @@
             }
         });
 
-        /* --- DIFFICULTY SORTING (CLOUD SAVED) --- */
-      document.querySelectorAll('.diff-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-        if (!words || words.length === 0) return;
-        const level = e.target.dataset.level;
-        const currentWord = words[currentWordIndex];
-        const key = currentWord.german;
-        if (!key) return;
+        /* --- DIFFICULTY SPACING (5 / 10 / 15 CARDS) --- */
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!words || words.length === 0) return;
+                const level = btn.dataset.level;
+                const currentWord = words[currentWordIndex];
+                const key = currentWord.german;
+                if (!key) return;
 
-        let gap = 5;
-        if (level === 'hard') {
-            srsData[key] = 4;
-            gap = 5;
-        } else if (level === 'medium') {
-            srsData[key] = 2;
-            gap = 10;
-        } else if (level === 'easy') {
-            srsData[key] = 1;
-            gap = 15;
-        }
+                let gap = 5;
+                if (level === 'hard') {
+                    srsData[key] = 4;
+                    gap = 5;
+                } else if (level === 'medium') {
+                    srsData[key] = 2;
+                    gap = 10;
+                } else if (level === 'easy') {
+                    srsData[key] = 1;
+                    gap = 15;
+                }
 
-        recordStudyActivity();
-        saveUserProgress();
+                recordStudyActivity();
+                saveUserProgress();
 
-        words.splice(currentWordIndex, 1);
+                if (words.length > 1) {
+                    words.splice(currentWordIndex, 1);
 
-        const targetIndex = Math.min(currentWordIndex + gap, words.length);
-        words.splice(targetIndex, 0, currentWord);
+                    const remainingAfterCurrent = words.length - currentWordIndex;
+                    if (gap <= remainingAfterCurrent) {
+                        words.splice(currentWordIndex + gap, 0, currentWord);
+                    } else {
+                        const targetIndex = Math.min(gap - remainingAfterCurrent, currentWordIndex);
+                        words.splice(targetIndex, 0, currentWord);
+                        currentWordIndex++;
+                    }
 
-        if (currentWordIndex >= words.length) {
-            currentWordIndex = 0;
-        }
+                    if (currentWordIndex >= words.length) {
+                        currentWordIndex = 0;
+                    }
+                }
 
-        updateFlashcardUI();
-        updateProgressBar();
-    });
-});
+                updateFlashcardUI();
+                updateProgressBar();
+            });
+        });
+
         /* --- ADD WORD --- */
         document.getElementById('btn-save-word').addEventListener('click', async () => {
             if (!currentUser) return;
