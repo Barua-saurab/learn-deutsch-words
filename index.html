@@ -1339,8 +1339,7 @@
         });
 
         /* --- DIFFICULTY SORTING (CLOUD SAVED) --- */
-       document.querySelectorAll('.diff-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', (e) => {
         if (!words || words.length === 0) return;
         const level = e.target.dataset.level;
         const currentWord = words[currentWordIndex];
@@ -1362,14 +1361,11 @@
         recordStudyActivity();
         saveUserProgress();
 
-        // Remove the current word from its spot
         words.splice(currentWordIndex, 1);
 
-        // Insert it back after 'gap' cards (or at the end if the deck is smaller)
-        const insertIndex = Math.min(currentWordIndex + gap, words.length);
-        words.splice(insertIndex, 0, currentWord);
+        const targetIndex = Math.min(currentWordIndex + gap, words.length);
+        words.splice(targetIndex, 0, currentWord);
 
-        // Keep index within bounds so the next card shows properly
         if (currentWordIndex >= words.length) {
             currentWordIndex = 0;
         }
