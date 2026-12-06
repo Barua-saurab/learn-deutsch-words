@@ -940,16 +940,19 @@
 
         /* --- LOAD ALL DECKS & PROGRESS FROM FIRESTORE --- */
         async function fetchFromRef(colRef) {
-            const snapshot = await getDocs(colRef);
-            const list = [];
-            snapshot.forEach(d => {
-                const data = d.data();
-                if (data.german) {
-                    list.push({ id: d.id, ...data });
-                }
-            });
-            return list;
+    const snapshot = await getDocs(colRef);
+    const list = [];
+    const seen = new Set();
+    snapshot.forEach(d => {
+        const data = d.data();
+        const key = data.german ? data.german.trim().toLowerCase() : "";
+        if (key && !seen.has(key)) {
+            seen.add(key);
+            list.push({ id: d.id, ...data });
         }
+    });
+    return list;
+}
 
         async function fetchAllData() {
             if (!currentUser) return;
