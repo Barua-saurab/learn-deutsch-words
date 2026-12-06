@@ -1339,31 +1339,45 @@
         });
 
         /* --- DIFFICULTY SORTING (CLOUD SAVED) --- */
-        document.querySelectorAll('.diff-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                if (!words || words.length === 0) return;
-                const level = e.target.dataset.level;
-                const key = words[currentWordIndex].german;
-                if (!key) return;
+       document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+        if (!words || words.length === 0) return;
+        const level = e.target.dataset.level;
+        const currentWord = words[currentWordIndex];
+        const key = currentWord.german;
+        if (!key) return;
 
-                if (level === 'easy') srsData[key] = 1;
-                if (level === 'medium') srsData[key] = 2;
-                if (level === 'hard') srsData[key] = 4;
+        let gap = 5;
+        if (level === 'hard') {
+            srsData[key] = 4;
+            gap = 5;
+        } else if (level === 'medium') {
+            srsData[key] = 2;
+            gap = 10;
+        } else if (level === 'easy') {
+            srsData[key] = 1;
+            gap = 15;
+        }
 
-                recordStudyActivity();
-                saveUserProgress();
+        recordStudyActivity();
+        saveUserProgress();
 
-                if (currentWordIndex + 1 >= words.length) {
-                    sortWordsByDifficulty(words);
-                    currentWordIndex = 0;
-                } else {
-                    currentWordIndex++;
-                }
+        // Remove the current word from its spot
+        words.splice(currentWordIndex, 1);
 
-                updateFlashcardUI();
-                updateProgressBar();
-            });
-        });
+        // Insert it back after 'gap' cards (or at the end if the deck is smaller)
+        const insertIndex = Math.min(currentWordIndex + gap, words.length);
+        words.splice(insertIndex, 0, currentWord);
+
+        // Keep index within bounds so the next card shows properly
+        if (currentWordIndex >= words.length) {
+            currentWordIndex = 0;
+        }
+
+        updateFlashcardUI();
+        updateProgressBar();
+    });
+});
 
         /* --- ADD WORD --- */
         document.getElementById('btn-save-word').addEventListener('click', async () => {
