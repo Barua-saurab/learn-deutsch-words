@@ -1275,7 +1275,7 @@
             updateProgressBar();
         });
 
-        /* --- MOVE TO LEARNED --- */
+/* --- MOVE TO LEARNED --- */
         document.getElementById('btn-mark-learned').addEventListener('click', async () => {
             if (!currentUser || !words || words.length === 0) return;
             const sourceKey = getBaseDeckKey(currentDeck);
@@ -1303,7 +1303,13 @@
 
                 recordStudyActivity();
                 refreshAllDropdowns();
-                setActiveWords();
+
+                words.splice(currentWordIndex, 1);
+                if (currentWordIndex >= words.length) {
+                    currentWordIndex = 0;
+                }
+                updateFlashcardUI();
+                updateProgressBar();
             } catch (error) {
                 console.error("Error moving word to learned:", error);
             }
