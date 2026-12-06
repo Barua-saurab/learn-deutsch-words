@@ -1339,7 +1339,8 @@
         });
 
         /* --- DIFFICULTY SORTING (CLOUD SAVED) --- */
-      btn.addEventListener('click', (e) => {
+      document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
         if (!words || words.length === 0) return;
         const level = e.target.dataset.level;
         const currentWord = words[currentWordIndex];
@@ -1374,7 +1375,6 @@
         updateProgressBar();
     });
 });
-
         /* --- ADD WORD --- */
         document.getElementById('btn-save-word').addEventListener('click', async () => {
             if (!currentUser) return;
