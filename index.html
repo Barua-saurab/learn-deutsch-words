@@ -940,19 +940,19 @@
 
         /* --- LOAD ALL DECKS & PROGRESS FROM FIRESTORE --- */
         async function fetchFromRef(colRef) {
-    const snapshot = await getDocs(colRef);
-    const list = [];
-    const seen = new Set();
-    snapshot.forEach(d => {
-        const data = d.data();
-        const key = data.german ? data.german.trim().toLowerCase() : "";
-        if (key && !seen.has(key)) {
-            seen.add(key);
-            list.push({ id: d.id, ...data });
+            const snapshot = await getDocs(colRef);
+            const list = [];
+            const seen = new Set();
+            snapshot.forEach(d => {
+                const data = d.data();
+                const key = data.german ? data.german.trim().toLowerCase() : "";
+                if (key && !seen.has(key)) {
+                    seen.add(key);
+                    list.push({ id: d.id, ...data });
+                }
+            });
+            return list;
         }
-    });
-    return list;
-}
 
         async function fetchAllData() {
             if (!currentUser) return;
@@ -1384,6 +1384,7 @@
 
                 updateFlashcardUI();
                 updateProgressBar();
+                console.log("NEW CODE RUNNING | Clicked:", level, "| Next 6 cards:", words.slice(currentWordIndex, currentWordIndex + 6).map(w => w.german));
             });
         });
 
