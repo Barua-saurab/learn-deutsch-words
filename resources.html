@@ -72,6 +72,39 @@
             margin-bottom: 0.5rem;
         }
 
+
+        .level-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .level-btn {
+            background: var(--surface);
+            border: 2px solid #cbd5e1;
+            color: var(--text);
+            padding: 10px 24px;
+            border-radius: 999px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 1rem;
+            transition: var(--transition);
+        }
+
+        .level-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .level-btn.active {
+            background: var(--text);
+            border-color: var(--text);
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(30, 41, 59, 0.3);
+        }
+
         .tile-container {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -205,6 +238,7 @@
         </header>
         
         <section id="grammar">
+            <div id="level-tabs" class="level-tabs"></div>
             <div id="grammar-tiles" class="tile-container"></div>
             
             <div id="grammar-display" class="display-box">
@@ -218,6 +252,7 @@
     <script>
         const grammarData = [
              {
+    level: "A1-A2",
     title: "A1 Basics",
     desc: `
         <h4>Satzstruktur (Basic Sentence Structure)</h4>
@@ -290,6 +325,7 @@
 },
 //---------------------------------------------------------------------------------------------------------
              {
+    level: "A1-A2",
     title: "Artikel",
     desc: `
         <p>Übersicht der Artikel in Nominativ, Akkusativ und Dativ.</p>
@@ -377,6 +413,7 @@
 //---------------------------------------------------------------------------------------------------------
              
             {
+    level: "B1-B2",
     title: "Adjektive Endungen",
     desc: `
         <p>Adjectives require an ending whenever they are followed by a noun. If no noun follows, there is no ending.</p>
@@ -443,6 +480,7 @@
           
 //---------------------------------------------------------------------------------------------------------
             {
+    level: "A1-A2",
     title: "Personale Pronomen",
     desc: `
         <h4>Personal Pronouns</h4>
@@ -496,6 +534,7 @@
 },
 //---------------------------------------------------------------------------------------------------------
            {
+    level: "A1-A2",
     title: "Possessive Pronomen",
     desc: `
         <h4>Possessive Pronouns</h4>
@@ -614,7 +653,8 @@
 //---------------------------------------------------------------------------------------------------------
             
             {
-                title: "W-Fragen",
+                level: "A1-A2",
+    title: "W-Fragen",
                 desc: `
                     <h4>Question Words</h4>
                     <table class="grammar-table">
@@ -664,6 +704,7 @@
             },
 //---------------------------------------------------------------------------------------------------------
            {
+    level: "B1-B2",
     title: "Präpositionen",
     desc: `
         <h4>Präpositionen und Fälle</h4>
@@ -740,6 +781,7 @@
 },
         //---------------------------------------------------------------------------------------------------------
            {
+    level: "B1-B2",
     title: "Genitiv",
     desc: `
         <h4>Rule: Masculine and Neuter Nouns</h4>
@@ -793,12 +835,14 @@
 },
     //---------------------------------------------------------------------------------------------------------
             {
+                level: "A1-A2",
                 title: "Adjektive",
                 desc: `<p>Komparativ und Superlativ Formen.</p>`,
                 ex: "Hamburg ist <strong>größer als</strong> Wuppertal."
             },
 //---------------------------------------------------------------------------------------------------------
             {
+    level: "A1-A2",
     title: "Modalverben",
     desc: `
         <h4>Bedeutung und Grammatikregel</h4>
@@ -922,6 +966,7 @@
 },
     //---------------------------------------------------------------------------------------------------------
             {
+                level: "B1-B2",
                 title: "Zweiteilige Konnektoren",
                 desc: `
                     <h4>Two-Part Connectors</h4>
@@ -981,6 +1026,7 @@
             },
     //---------------------------------------------------------------------------------------------------------
            {
+    level: "B1-B2",
     title: "Relativsatz",
     desc: `
         <h4>Relative Clauses & Pronouns</h4>
@@ -1098,6 +1144,7 @@
         //---------------------------------------------------------------------------------------------------------
             
             {
+               level: "C1-C2",
                title: "Konjunktiv I",
                 desc: `
                     <h4>Indirekte Rede (Indirect Speech)</h4>
@@ -1164,6 +1211,7 @@
             },
     //---------------------------------------------------------------------------------------------------------
             {
+                level: "B1-B2",
                 title: "Konjunktiv II",
                 desc: `
                     <h4>Was ist Konjunktiv II?</h4>
@@ -1213,6 +1261,7 @@
     //---------------------------------------------------------------------------------------------------------
 
             {
+    level: "B1-B2",
     title: "Passiv",
     desc: `
         <h4>Was ist das Passiv? (What is Passive Voice?)</h4>
@@ -1299,6 +1348,7 @@
     //---------------------------------------------------------------------------------------------------------
 
             {
+    level: "B1-B2",
     title: "Konnektoren",
     desc: `
         <h4>Übersicht der Konnektoren und Satzstrukturen</h4>
@@ -2075,7 +2125,9 @@ function updateRelExample(val) {
     display.innerHTML = examples[val] || "";
 }        
         
-        function initGrammar() {
+        const levels = ["A1-A2", "B1-B2", "C1-C2"];
+
+        function renderTilesForLevel(level) {
             const container = document.getElementById('grammar-tiles');
             const titleEl = document.getElementById('g-title');
             const descEl = document.getElementById('g-desc');
@@ -2084,28 +2136,57 @@ function updateRelExample(val) {
 
             container.innerHTML = '';
 
-            grammarData.forEach((item) => {
+            const filtered = grammarData.filter(item => item.level === level);
+
+            filtered.forEach((item) => {
                 const btn = document.createElement('button');
                 btn.className = 'tile';
                 btn.innerText = item.title;
-                
+
                 btn.onclick = () => {
                     document.querySelectorAll('.tile').forEach(b => b.classList.remove('active'));
                     btn.classList.add('active');
-                    
+
                     displayBox.style.animation = 'none';
-                    displayBox.offsetHeight; 
+                    displayBox.offsetHeight;
                     displayBox.style.animation = 'slideUp 0.4s ease-out';
 
                     titleEl.innerText = item.title;
                     descEl.innerHTML = item.desc;
                     exEl.innerHTML = item.ex;
                 };
-                
+
                 container.appendChild(btn);
             });
 
-            if (container.firstChild) container.firstChild.click();
+            if (container.firstChild) {
+                container.firstChild.click();
+            } else {
+                titleEl.innerText = level;
+                descEl.innerHTML = '<p>Noch keine Themen in diesem Bereich.</p>';
+                exEl.innerHTML = '-';
+            }
+        }
+
+        function initGrammar() {
+            const levelContainer = document.getElementById('level-tabs');
+            levelContainer.innerHTML = '';
+
+            levels.forEach((lvl) => {
+                const btn = document.createElement('button');
+                btn.className = 'level-btn';
+                btn.innerText = lvl;
+
+                btn.onclick = () => {
+                    document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    renderTilesForLevel(lvl);
+                };
+
+                levelContainer.appendChild(btn);
+            });
+
+            if (levelContainer.firstChild) levelContainer.firstChild.click();
         }
 
         window.onload = initGrammar;
