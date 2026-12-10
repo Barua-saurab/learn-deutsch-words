@@ -1369,8 +1369,9 @@
             <label for="passiv-example-select" style="font-weight: 600; font-size: 0.9rem; display: block; margin-bottom: 6px;">Wähle eine Passiv-Kategorie:</label>
             <select id="passiv-example-select" onchange="updatePassivExample(this.value)" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 0.95rem; outline: none; background: white;">
                 <option value="zeiten">1. Passiv nach Zeiten (Präsens, Präteritum, Perfekt, Futur I)</option>
-                <option value="modal">2. Passiv mit Modalverben</option>
-                <option value="alternativen">3. Alternativen (sich lassen / sein + zu)</option>
+                <option value="zustand">2. Zustandspassiv (sein + PP)</option>
+                <option value="modal">3. Passiv mit Modalverben</option>
+                <option value="alternativen">4. Alternativen (sich lassen / sein + zu)</option>
             </select>
             <div id="passiv-example-display" style="margin-top: 12px; font-style: normal; color: var(--secondary); font-size: 0.9rem; line-height: 1.6;">
                 • <strong>Präsens:</strong> In der heutigen, stark digitalisierten Arbeitswelt <em>wird</em> großer Wert auf effiziente Kommunikationsstrukturen <em>gelegt</em>.<br>
@@ -1403,6 +1404,33 @@
                     <td><strong>Futur I</strong></td>
                     <td>werden + PP + werden</td>
                     <td>Das Essen <strong>wird</strong> bis Ende des Tages <strong>gekocht werden</strong>.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h4>Zustandspassiv</h4>
+        <table class="grammar-table">
+            <thead><tr><th>Tense</th><th>Structure</th><th>Example</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td><strong>Präsens</strong></td>
+                    <td>sein + PP</td>
+                    <td>Die Tür <strong>ist geschlossen</strong>. <em>(The door is closed.)</em></td>
+                </tr>
+                <tr>
+                    <td><strong>Perfekt</strong></td>
+                    <td>sein + PP + gewesen</td>
+                    <td>Die Tür <strong>ist geschlossen gewesen</strong>. <em>(The door has been closed.)</em></td>
+                </tr>
+                <tr>
+                    <td><strong>Präteritum</strong></td>
+                    <td>war/waren + PP</td>
+                    <td>Die Tür <strong>war geschlossen</strong>. <em>(The door was closed.)</em></td>
+                </tr>
+                <tr>
+                    <td><strong>Futur I</strong></td>
+                    <td>werden + PP + sein</td>
+                    <td>Die Tür <strong>wird geschlossen sein</strong>. <em>(The door will be closed.)</em></td>
                 </tr>
             </tbody>
         </table>
@@ -2348,6 +2376,12 @@ function updatePassivExample(val) {
             • <strong>Präteritum:</strong> Nachdem alle Unklarheiten beseitigt waren, <em>wurde</em> der komplexe Vertrag von beiden Seiten <em>unterzeichnet</em>.<br>
             • <strong>Perfekt:</strong> Es <em>ist</em> bedauerlicherweise <em>festgestellt worden</em>, dass bei der Datenmigration einige Fehler aufgetreten sind.<br>
             • <strong>Futur I:</strong> Das umfassende Konzept <em>wird</em> bis zum Ende des nächsten Monats von den zuständigen Experten fertiggestellt <em>werden</em>.
+        `,
+        zustand: `
+            • <strong>Präsens:</strong> Die Tür <em>ist geschlossen</em>. (The door is closed.)<br>
+            • <strong>Perfekt:</strong> Die Tür <em>ist geschlossen gewesen</em>. (The door has been closed.)<br>
+            • <strong>Präteritum:</strong> Die Tür <em>war geschlossen</em>. (The door was closed.)<br>
+            • <strong>Futur I:</strong> Die Tür <em>wird geschlossen sein</em>. (The door will be closed.)
         `,
         modal: `
             • <strong>mit können:</strong> Die anfallenden Aufgaben <em>müssen</em> mithilfe moderner Automatisierungstools schneller <em>bearbeitet werden können</em>.<br>
